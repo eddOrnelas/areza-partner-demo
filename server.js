@@ -3,6 +3,15 @@ require('dotenv').config();
 const path = require('path');
 const express = require('express');
 const { createArezaClient } = require('./lib/arezaClient');
+const {
+  clearAdminCookie,
+  getAdminPassword,
+  isAdminEnabled,
+  isRequestAuthenticated,
+  maskPartnerKey,
+  setAdminCookie,
+  timingSafeEqualString,
+} = require('./lib/adminSession');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -10,6 +19,157 @@ const PORT = Number(process.env.PORT) || 3000;
 const areza = createArezaClient();
 
 app.use(express.json({ limit: '256kb' }));
+
+const ADMIN_SCOPES = [
+  { scope: 'catalog:read', usedFor: 'Product list and detail' },
+  { scope: 'pricing:read', usedFor: 'partnerPrice on catalog' },
+  { scope: 'inventory:read', usedFor: 'availability.inStock / expectedRestockAt' },
+  { scope: 'orders:write', usedFor: 'POST /orders and Stripe checkoutUrl' },
+  { scope: 'orders:read', usedFor: 'Orders list and detail pages' },
+];
+
+const DEVELOPER_PORTAL_URL = 'https://developers.arezaportal.com';
+
+function adminUnauthorized(res) {
+  return res.status(401).json({ success: false, error: 'Admin authentication required' });
+}
+
+function requireAdmin(req, res, next) {
+  if (!isAdminEnabled()) {
+    return res.status(503).json({
+      success: false,
+      error: 'Demo admin is disabled',
+      guidance: 'Set DEMO_ADMIN_PASSWORD in the server environment and restart.',
+    });
+  }
+  if (!isRequestAuthenticated(req)) {
+    return adminUnauthorized(res);
+  }
+  return next();
+}
+
+app.get('/admin', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+});
+
+app.get('/api/admin/session', (req, res) => {
+  res.json({
+    success: true,
+    enabled: isAdminEnabled(),
+    authenticated: isAdminEnabled() && isRequestAuthenticated(req),
+  });
+});
+
+app.post('/api/admin/login', (req, res) => {
+  if (!isAdminEnabled()) {
+    return res.status(503).json({
+      success: false,
+      error: 'Demo admin is disabled',
+      guidance: 'Set DEMO_ADMIN_PASSWORD in the server environment and restart.',
+    });
+  }
+  const password = String(req.body?.password || '');
+  const expected = getAdminPassword();
+  if (!timingSafeEqualString(password, expected)) {
+    return res.status(401).json({ success: false, error: 'Invalid admin password' });
+  }
+  setAdminCookie(res, expected);
+  return res.json({ success: true });
+});
+
+app.post('/api/admin/logout', (req, res) => {
+  clearAdminCookie(res);
+  return res.json({ success: true, authenticated: false });
+});
+
+app.get('/api/admin/dashboard', requireAdmin, async (_req, res) => {
+  const keyMeta = maskPartnerKey(process.env.AREZA_PARTNER_API_KEY);
+  let catalogTest = {
+    success: false,
+    httpStatus: null,
+    latencyMs: null,
+    error: null,
+    guidance: null,
+    message: null,
+  };
+
+  if (!areza.hasApiKey) {
+    catalogTest.error = 'AREZA_PARTNER_API_KEY is not configured';
+    catalogTest.guidance = 'Set the partner key in .env to probe the catalog.';
+  } else {
+    const started = Date.now();
+    try {
+      const upstream = await areza.listProducts({ page: 1, limit: 1 });
+      catalogTest.latencyMs = Date.now() - started;
+      catalogTest.httpStatus = upstream.status;
+      catalogTest.success = upstream.ok;
+      if (upstream.ok) {
+        catalogTest.message = 'GET /catalog/products responded successfully.';
+      } else {
+        catalogTest.error = upstream.data?.error || 'Catalog request failed';
+        catalogTest.guidance = upstream.data?.guidance || 'Check API key scopes and developer approval.';
+      }
+    } catch (err) {
+      catalogTest.latencyMs = Date.now() - started;
+      catalogTest.error = 'Could not reach Areza API';
+      catalogTest.guidance = err.message;
+    }
+  }
+
+  let catalog = { total: null, sample: [] };
+  let orders = { items: [] };
+
+  if (areza.hasApiKey) {
+    try {
+      const list = await areza.listProducts({ page: 1, limit: 5 });
+      if (list.ok && list.data) {
+        const products = list.data.products || list.data.items || [];
+        catalog.total = list.data.total ?? list.data.pagination?.total ?? products.length;
+        catalog.sample = products.slice(0, 5).map((p) => ({
+          id: p.id,
+          slug: p.slug,
+          name: p.name,
+        }));
+      }
+    } catch {
+      /* dashboard degrades gracefully */
+    }
+    try {
+      const orderList = await areza.listOrders({ page: 1, limit: 10 });
+      if (orderList.ok && orderList.data?.orders) {
+        orders.items = orderList.data.orders;
+      }
+    } catch {
+      /* dashboard degrades gracefully */
+    }
+  }
+
+  const openApiJson = `${areza.baseUrl}/openapi.json`;
+
+  return res.json({
+    success: true,
+    connection: {
+      apiBase: areza.baseUrl,
+      key: keyMeta,
+      catalogTest,
+    },
+    catalog,
+    orders,
+    scopes: ADMIN_SCOPES,
+    links: {
+      developerPortal: DEVELOPER_PORTAL_URL,
+      openApiJson,
+    },
+  });
+});
+
+app.use((req, res, next) => {
+  if (req.path === '/admin.html') {
+    return res.status(404).json({ success: false, error: 'Not found' });
+  }
+  return next();
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 /**

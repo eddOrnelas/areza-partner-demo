@@ -53,6 +53,7 @@ npm run dev
 |----------|---------|-------------|
 | `AREZA_API_BASE_URL` | `https://areza-backend-sscgh.ondigitalocean.app` | Partner API origin (no path suffix; the app appends `/api/partner/v1`). Use the base URL Areza gives you with your key—Areza may offer a branded API subdomain later. |
 | `AREZA_PARTNER_API_KEY` | *(required)* | Server-side partner key. **Never** embed in frontend code or commit to git. |
+| `DEMO_ADMIN_PASSWORD` | *(optional)* | Enables the server-side **demo admin** at [`/admin`](http://localhost:3000/admin). If unset, `/admin` explains that admin is disabled. Uses an HTTP-only session cookie after sign-in; does not change the public storefront. |
 | `PORT` | `3000` | HTTP port for this demo server. |
 
 See `.env.example` for a safe template.
@@ -121,6 +122,24 @@ The UI maps common Partner API failures to actionable copy:
 | 409 | Out of stock | Pick another variant or restock window |
 | 422 | Price validation | Set `unitRetailPrice` to at least profile wholesale |
 
+## Demo admin (`/admin`)
+
+Optional operator page for people running this repo — not part of the customer storefront.
+
+1. Set `DEMO_ADMIN_PASSWORD` in `.env` (see `.env.example`) and restart the server.
+2. Open `/admin` and sign in with that password (HTTP-only cookie session, 24h).
+3. If `DEMO_ADMIN_PASSWORD` is **not** set, `/admin` loads but shows a clear “admin disabled” message; admin JSON APIs return `503`.
+
+The admin dashboard shows:
+
+- Partner API **base URL**, whether an API key is configured, and a **masked key prefix** only (never the full secret).
+- A live **catalog probe** (HTTP status + latency).
+- **Recent orders** from `GET /orders` with links to the existing order detail page.
+- Catalog **count + sample** product names.
+- **Scope guidance** and links to [developers.arezaportal.com](https://developers.arezaportal.com) and your configured host’s `openapi.json`.
+
+Unauthenticated calls to `GET /api/admin/dashboard` return `401`. Direct access to `/admin.html` is blocked; use `/admin`.
+
 ## Security notes
 
 - **API keys stay on the server** — the browser only talks to `/api/*` on this app.
@@ -133,7 +152,9 @@ The UI maps common Partner API failures to actionable copy:
 ```
 server.js              # Express app + BFF routes
 lib/arezaClient.js     # Server-side Partner API client
+lib/adminSession.js    # Demo admin cookie session helpers
 public/                # Static storefront (no bundler)
+  admin.html           # Demo admin shell (served at GET /admin only)
   index.html           # Catalog grid
   product.html         # Detail + variants
   cart.html            # Cart with partner prices
