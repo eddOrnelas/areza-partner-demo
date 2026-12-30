@@ -34,8 +34,11 @@ function renderLogin() {
   root.innerHTML = `
     <div class="admin-login">
       <h1>Demo admin</h1>
-      <p class="meta">Sign in with the demo admin password configured on the server.</p>
+      <p class="meta">Sign in with the demo admin username and password configured on the server.</p>
       <form id="admin-login-form" class="admin-card">
+        <label>Username
+          <input type="text" name="username" autocomplete="username" required>
+        </label>
         <label>Password
           <input type="password" name="password" autocomplete="current-password" required>
         </label>
@@ -47,15 +50,19 @@ function renderLogin() {
   document.querySelector('#admin-login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     alerts.innerHTML = '';
-    const password = new FormData(e.target).get('password');
+    const fd = new FormData(e.target);
+    const username = fd.get('username');
+    const password = fd.get('password');
     try {
-      await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password }) });
+      await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ username, password }) });
       await loadDashboard();
     } catch (err) {
       renderAlert(alerts, {
         title: 'Sign-in failed',
         body: err.details?.error || err.message,
-        hints: err.status === 401 ? ['Check DEMO_ADMIN_PASSWORD in your .env file.'] : [],
+        hints: err.status === 401
+          ? ['Check DEMO_ADMIN_USER (default admin) and DEMO_ADMIN_PASSWORD in your .env file.']
+          : [],
       });
     }
   });

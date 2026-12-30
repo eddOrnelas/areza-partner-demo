@@ -10,7 +10,7 @@ const {
   isRequestAuthenticated,
   maskPartnerKey,
   setAdminCookie,
-  timingSafeEqualString,
+  verifyAdminCredentials,
 } = require('./lib/adminSession');
 
 const app = express();
@@ -81,12 +81,12 @@ app.post('/api/admin/login', (req, res) => {
       guidance: 'Set DEMO_ADMIN_PASSWORD in the server environment and restart.',
     });
   }
+  const username = String(req.body?.username || '');
   const password = String(req.body?.password || '');
-  const expected = getAdminPassword();
-  if (!timingSafeEqualString(password, expected)) {
-    return res.status(401).json({ success: false, error: 'Invalid admin password' });
+  if (!verifyAdminCredentials(username, password)) {
+    return res.status(401).json({ success: false, error: 'Invalid admin credentials' });
   }
-  setAdminCookie(res, expected);
+  setAdminCookie(res, getAdminPassword());
   return res.json({ success: true });
 });
 
