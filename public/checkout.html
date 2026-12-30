@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout · Areza Partner Demo</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/">Areza Partner Demo Store</a>
+      <nav class="nav">
+        <a href="/" data-nav="/">Catalog</a>
+        <a href="/cart.html" data-nav="/cart.html">Cart (<span data-cart-count>0</span>)</a>
+        <a href="/orders.html" data-nav="/orders.html">Orders</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <h1>Checkout</h1>
+    <p class="meta">Customer details are forwarded to <code>POST /api/partner/v1/orders</code>. Payment happens on the Stripe Checkout URL returned by Areza.</p>
+    <div id="alerts"></div>
+    <div class="detail-layout">
+      <form id="checkout-form">
+        <h2>Customer</h2>
+        <label>First name <input name="firstName" required></label>
+        <label>Last name <input name="lastName" required></label>
+        <label>Email <input name="email" type="email" required></label>
+        <h2>Shipping address</h2>
+        <label>Address <input name="address" required></label>
+        <label>Address line 2 <input name="address2"></label>
+        <label>City <input name="city" required></label>
+        <label>State / region <input name="state"></label>
+        <label>Postal code <input name="zipCode" required></label>
+        <label>Country <input name="country" value="US" required></label>
+        <p style="margin-top:1rem"><button type="submit">Place order &amp; pay with Stripe</button></p>
+      </form>
+      <div id="order-summary" class="pricing-breakdown"></div>
+    </div>
+  </main>
+  <script type="module" src="/js/checkout.js"></script>
+</body>
+</html>

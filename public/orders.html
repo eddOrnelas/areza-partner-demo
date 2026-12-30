@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orders · Areza Partner Demo</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/">Areza Partner Demo Store</a>
+      <nav class="nav">
+        <a href="/" data-nav="/">Catalog</a>
+        <a href="/cart.html" data-nav="/cart.html">Cart (<span data-cart-count>0</span>)</a>
+        <a href="/orders.html" data-nav="/orders.html">Orders</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <h1>Developer orders</h1>
+    <p class="meta">Loaded via <code>GET /api/partner/v1/orders</code> for the developer account linked to your API key.</p>
+    <div id="alerts"></div>
+    <section id="order-detail"></section>
+    <section id="orders-list"></section>
+  </main>
+  <script type="module" src="/js/orders.js"></script>
+</body>
+</html>

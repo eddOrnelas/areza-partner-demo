@@ -1,0 +1,135 @@
+export const CART_STORAGE_KEY = 'areza-partner-demo-cart';
+
+export function formatMoney(amount, currency = 'USD') {
+  const value = Number(amount);
+  if (!Number.isFinite(value)) return '—';
+  try {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value);
+  } catch {
+    return `${currency} ${value.toFixed(2)}`;
+  }
+}
+
+export function roundMoney(amount) {
+  return Math.round(Number(amount) * 100) / 100;
+}
+
+export function getQueryParam(name) {
+  return new URLSearchParams(window.location.search).get(name);
+}
+
+export function setActiveNav() {
+  const path = window.location.pathname.replace(/\/$/, '') || '/';
+  document.querySelectorAll('[data-nav]').forEach((link) => {
+    const target = link.getAttribute('data-nav');
+    link.classList.toggle('active', target === path);
+  });
+}
+
+/**
+ * @param {Response} response
+ * @param {unknown} body
+ */
+export function apiErrorMessage(response, body) {
+  const status = response.status;
+  const error = body && typeof body === 'object' ? body.error : null;
+  const requiredScope = body && typeof body === 'object' ? body.requiredScope : null;
+  const retryAfter = body && typeof body === 'object' ? body.retryAfter : null;
+  const guidance = body && typeof body === 'object' ? body.guidance : null;
+
+  if (status === 401) {
+    return {
+      title: 'Invalid or missing Partner API key',
+      body: error || 'The server could not authenticate with Areza.',
+      hints: [
+        'Set AREZA_PARTNER_API_KEY in your server .env (never in the browser).',
+        'Keys start with arez_pk_ and are issued at developers.arezaportal.com.',
+        'Revoked or mistyped keys return HTTP 401.',
+      ],
+    };
+  }
+  if (status === 403) {
+    return {
+      title: 'Insufficient API scope or account restriction',
+      body: requiredScope
+        ? `${error || 'Forbidden'} (required scope: ${requiredScope})`
+        : error || 'Your key or developer account cannot perform this action.',
+      hints: [
+        'Catalog needs catalog:read; partner prices need pricing:read; stock needs inventory:read.',
+        'Creating orders needs orders:write and an approved developer account.',
+        'Listing orders needs orders:read and a key linked to your developer user.',
+      ],
+    };
+  }
+  if (status === 429) {
+    return {
+      title: 'Rate limit exceeded',
+      body: error || 'Too many Partner API requests for this key.',
+      hints: [
+        retryAfter ? `Retry after about ${retryAfter} seconds.` : 'Wait until X-RateLimit-Reset before retrying.',
+        'Cache catalog pages in your own backend for high-traffic storefronts.',
+      ],
+    };
+  }
+  if (status === 503 && guidance) {
+    return {
+      title: 'Demo server not configured',
+      body: error,
+      hints: [guidance],
+    };
+  }
+  if (status === 502 && guidance) {
+    return {
+      title: 'Cannot reach the Partner API',
+      body: error || 'Bad gateway from the demo proxy.',
+      hints: [guidance],
+    };
+  }
+  return {
+    title: `Request failed (${status})`,
+    body: error || 'Unexpected error from the demo API proxy.',
+    hints: [],
+  };
+}
+
+export function renderAlert(container, details) {
+  if (!container || !details) return;
+  container.innerHTML = `
+    <div class="alert error">
+      <h2>${escapeHtml(details.title)}</h2>
+      <p>${escapeHtml(details.body || '')}</p>
+      ${details.hints?.length ? `<ul>${details.hints.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>` : ''}
+    </div>
+  `;
+}
+
+export function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function packagingLabel(packaging) {
+  if (!packaging || typeof packaging !== 'object') return '';
+  const bits = [];
+  if (packaging.packagingVariation) bits.push(packaging.packagingVariation);
+  if (packaging.dressingsPerBox) bits.push(`${packaging.dressingsPerBox} per box`);
+  if (packaging.boxesPerPack) bits.push(`${packaging.boxesPerPack} boxes/pack`);
+  if (packaging.dressingsPerPack) bits.push(`${packaging.dressingsPerPack} dressings/pack`);
+  return bits.join(' · ');
+}
+
+export function stockBadge(availability) {
+  if (!availability || typeof availability.inStock !== 'boolean') {
+    return '<span class="badge unknown">Stock N/A</span>';
+  }
+  if (availability.inStock) {
+    return '<span class="badge in-stock">In stock</span>';
+  }
+  const restock = availability.expectedRestockAt
+    ? ` · restock ${new Date(availability.expectedRestockAt).toLocaleDateString()}`
+    : '';
+  return `<span class="badge out-stock">Out of stock${escapeHtml(restock)}</span>`;
+}
