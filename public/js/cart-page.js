@@ -2,6 +2,7 @@ import { initLayout } from './layout.js';
 import {
   escapeHtml,
   formatMoney,
+  PRICE_ON_REQUEST,
 } from './utils.js';
 import {
   readCart,
@@ -16,16 +17,19 @@ const totalsEl = document.querySelector('#cart-totals');
 const alerts = document.querySelector('#alerts');
 
 function lineUnitPrice(line) {
-  return line.retailUnitPrice ?? line.partnerUnitPrice;
+  const unit = line.retailUnitPrice ?? line.partnerUnitPrice;
+  return unit != null && Number.isFinite(Number(unit)) ? Number(unit) : null;
 }
 
 function render() {
   const lines = readCart();
   if (!lines.length) {
-    linesEl.innerHTML = '<div class="empty-state">Your cart is empty. <a href="/catalog.html">Browse the catalog</a>.</div>';
+    linesEl.innerHTML = '<div class="empty-state">Your cart is empty. <a href="/shop">Browse the catalog</a>.</div>';
     totalsEl.innerHTML = '';
     return;
   }
+
+  const missingPrice = lines.some((line) => lineUnitPrice(line) == null);
 
   linesEl.innerHTML = `
     <table class="table cart-table">
@@ -43,13 +47,10 @@ function render() {
           const unit = lineUnitPrice(line);
           return `
           <tr>
-            <td>
-              <strong>${escapeHtml(line.name)}</strong>
-              <div class="meta"><code>${escapeHtml(line.slugOrId)}</code></div>
-            </td>
-            <td>${unit != null ? formatMoney(unit, line.currency) : '—'}</td>
+            <td><strong>${escapeHtml(line.name)}</strong></td>
+            <td>${unit != null ? formatMoney(unit, line.currency) : PRICE_ON_REQUEST}</td>
             <td><input type="number" min="1" value="${line.qty}" data-qty="${escapeHtml(line.slugOrId)}" class="qty-input" aria-label="Quantity for ${escapeHtml(line.name)}"></td>
-            <td>${unit != null ? formatMoney(unit * line.qty, line.currency) : '—'}</td>
+            <td>${unit != null ? formatMoney(unit * line.qty, line.currency) : PRICE_ON_REQUEST}</td>
             <td><button type="button" class="secondary btn-small" data-remove="${escapeHtml(line.slugOrId)}">Remove</button></td>
           </tr>
         `;
@@ -58,20 +59,35 @@ function render() {
     </table>
   `;
 
+  if (missingPrice && alerts) {
+    alerts.innerHTML = `
+      <div class="alert warn" role="status">
+        <p>Some items are listed as “${PRICE_ON_REQUEST}”. You can save them in your cart, but checkout requires a listed price for every line.</p>
+      </div>`;
+  } else if (alerts) {
+    alerts.innerHTML = '';
+  }
+
   const totals = cartTotals(lines);
   totalsEl.innerHTML = `
     <div class="pricing-breakdown cart-summary">
-      <h2>Summary</h2>
+      <h2>Order summary</h2>
       <dl>
         <dt>Subtotal</dt>
         <dd><strong>${formatMoney(totals.subtotal, totals.currency)}</strong></dd>
+        <dt>Total</dt>
+        <dd><strong>${formatMoney(totals.subtotal, totals.currency)}</strong></dd>
       </dl>
       <div class="form-actions row-actions">
-        <a class="btn" href="/checkout.html">Continue to checkout</a>
+        <a class="btn ${missingPrice ? 'disabled' : ''}" href="${missingPrice ? '#' : '/checkout'}" ${missingPrice ? 'aria-disabled="true"' : ''}>Continue to checkout</a>
         <button type="button" class="secondary" id="clear-cart">Clear cart</button>
       </div>
     </div>
   `;
+
+  if (missingPrice) {
+    totalsEl.querySelector('a.btn')?.addEventListener('click', (e) => e.preventDefault());
+  }
 
   document.querySelector('#clear-cart')?.addEventListener('click', () => {
     clearCart();

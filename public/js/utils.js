@@ -18,11 +18,71 @@ export function getQueryParam(name) {
   return new URLSearchParams(window.location.search).get(name);
 }
 
+export const PRICE_ON_REQUEST = 'Price on request';
+
+export function formatProductCount(count) {
+  const n = Number(count);
+  if (!Number.isFinite(n)) return '— products';
+  if (n === 1) return '1 product';
+  return `${n} products`;
+}
+
+export function productHref(product) {
+  const slug = product?.slug || product?.id;
+  return `/product?slug=${encodeURIComponent(slug || '')}`;
+}
+
+export function isOutOfStock(availability) {
+  return Boolean(availability && availability.inStock === false);
+}
+
+export function hasPartnerPrice(entity) {
+  const amount = entity?.partnerPrice?.amount;
+  return Number.isFinite(Number(amount));
+}
+
+export function displayUnitPrice(entity) {
+  if (!hasPartnerPrice(entity)) return PRICE_ON_REQUEST;
+  const { amount, currency } = entity.partnerPrice;
+  return formatMoney(amount, currency);
+}
+
+export function stripHtmlToParagraphs(html) {
+  if (!html) return '';
+  const text = String(html)
+    .replace(/<\/p>\s*<p>/gi, '\n\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .trim();
+  const paragraphs = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  if (!paragraphs.length) return '';
+  return paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('');
+}
+
+const NAV_ALIASES = {
+  '/catalog.html': '/shop',
+  '/catalog': '/shop',
+  '/cart.html': '/cart',
+  '/checkout.html': '/checkout',
+  '/orders.html': '/orders',
+  '/product.html': '/product',
+};
+
 export function setActiveNav() {
-  const path = window.location.pathname.replace(/\/$/, '') || '/';
+  let path = window.location.pathname.replace(/\/$/, '') || '/';
+  path = NAV_ALIASES[path] || path;
+  const shopPaths = new Set(['/shop', '/catalog', '/catalog.html']);
   document.querySelectorAll('[data-nav]').forEach((link) => {
     const target = link.getAttribute('data-nav');
-    link.classList.toggle('active', target === path);
+    let active = target === path;
+    if (target === '/shop') active = shopPaths.has(path);
+    link.classList.toggle('active', active);
   });
 }
 

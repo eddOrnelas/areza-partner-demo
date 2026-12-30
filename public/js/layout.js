@@ -26,10 +26,8 @@ export async function initLayout(opts = {}) {
 
   const footerNote = document.querySelector('[data-footer-trust]');
   if (footerNote) {
-    footerNote.innerHTML = escapeHtml(
-      cfg.fulfillmentMessage
-        || 'Orders are fulfilled and collected by Areza via the Partner API — secure checkout on Stripe.',
-    );
+    footerNote.textContent = cfg.fulfillmentMessage
+      || 'Orders are fulfilled and shipped by Areza. You pay securely through Stripe checkout.';
   }
 
   if (opts.pageTitle) applyDocumentTitle(opts.pageTitle);
@@ -43,9 +41,9 @@ export function renderSiteHeader(activePath) {
       <a class="brand" href="/" data-store-name>Partner Store</a>
       <nav class="nav" aria-label="Primary">
         <a href="/" data-nav="/">Home</a>
-        <a href="/catalog.html" data-nav="/catalog.html">Shop</a>
-        <a href="/cart.html" data-nav="/cart.html">Cart (<span data-cart-count>0</span>)</a>
-        <a href="/orders.html" data-nav="/orders.html">Orders</a>
+        <a href="/shop" data-nav="/shop">Shop</a>
+        <a href="/cart" data-nav="/cart">Cart (<span data-cart-count>0</span>)</a>
+        <a href="/orders" data-nav="/orders">Orders</a>
       </nav>
     </div>
   </header>`;
@@ -61,11 +59,11 @@ export function renderSiteFooter() {
         <p class="meta" data-footer-trust></p>
       </div>
       <div class="footer-links">
-        <a href="/catalog.html">Shop all</a>
+        <a href="/shop">Shop all</a>
         <a href="/orders.html">Track order</a>
-        <a href="https://developers.arezaportal.com" target="_blank" rel="noopener">Partner API docs</a>
+        <a href="https://developers.arezaportal.com" target="_blank" rel="noopener">Developer documentation</a>
       </div>
     </div>
-    <p class="footer-legal">Reference storefront · MIT · Rebrand with <code>STORE_NAME</code> / <code>STORE_TAGLINE</code></p>
+    <p class="footer-legal">Partner storefront demo · MIT license</p>
   </footer>`;
 }

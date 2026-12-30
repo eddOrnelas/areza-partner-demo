@@ -3,7 +3,9 @@ import { demoApi } from './api.js';
 import { initLayout } from './layout.js';
 import { loadStoreConfig } from './store.js';
 import {
+  escapeHtml,
   formatMoney,
+  PRICE_ON_REQUEST,
   renderAlert,
 } from './utils.js';
 import { readCart, cartTotals, writeCart } from './cart.js';
@@ -13,7 +15,8 @@ const summaryEl = document.querySelector('#order-summary');
 const alerts = document.querySelector('#alerts');
 
 function lineUnitPrice(line) {
-  return line.retailUnitPrice ?? line.partnerUnitPrice;
+  const unit = line.retailUnitPrice ?? line.partnerUnitPrice;
+  return unit != null && Number.isFinite(Number(unit)) ? Number(unit) : null;
 }
 
 function validateForm(fd) {
@@ -26,24 +29,62 @@ function validateForm(fd) {
   return errors;
 }
 
+function syncSubmitState(missingPrice) {
+  const submitBtn = document.querySelector('#submit-order');
+  if (submitBtn) {
+    submitBtn.disabled = Boolean(missingPrice?.length);
+    submitBtn.title = missingPrice?.length
+      ? 'Remove or replace items without a listed price before checkout.'
+      : '';
+  }
+}
+
 function buildSummary() {
   const lines = readCart();
   const totals = cartTotals(lines);
   if (!lines.length) {
-    summaryEl.innerHTML = '<div class="empty-state">Cart is empty. <a href="/catalog.html">Add products</a></div>';
+    summaryEl.innerHTML = '<div class="empty-state">Cart is empty. <a href="/shop">Add products</a></div>';
+    syncSubmitState([]);
     return null;
   }
+
+  const missingPrice = lines.filter((line) => lineUnitPrice(line) == null);
+
   summaryEl.innerHTML = `
-    <h2>Order summary</h2>
-    <ul class="summary-list">
+    <h2 id="order-summary-heading">Order summary</h2>
+    <ul class="summary-list" aria-labelledby="order-summary-heading">
       ${lines.map((line) => {
-        const unit = lineUnitPrice(line) || 0;
-        return `<li><span>${line.qty} × ${line.name}</span><span>${formatMoney(unit * line.qty, line.currency)}</span></li>`;
+        const unit = lineUnitPrice(line);
+        const lineTotal = unit != null ? unit * line.qty : null;
+        return `
+          <li>
+            <span class="summary-item-label">
+              <strong>${line.qty} × ${escapeHtml(line.name)}</strong>
+              ${unit != null ? `<span class="meta summary-unit">${formatMoney(unit, line.currency)} each</span>` : ''}
+            </span>
+            <span>${lineTotal != null ? formatMoney(lineTotal, line.currency) : PRICE_ON_REQUEST}</span>
+          </li>`;
       }).join('')}
     </ul>
-    <p class="summary-total"><strong>Subtotal: ${formatMoney(totals.subtotal, totals.currency)}</strong></p>
+  <dl class="summary-totals">
+      <dt>Subtotal</dt>
+      <dd><strong>${formatMoney(totals.subtotal, totals.currency)}</strong></dd>
+      <dt>Total due</dt>
+      <dd><strong class="summary-grand">${formatMoney(totals.subtotal, totals.currency)}</strong></dd>
+    </dl>
   `;
-  return { lines, totals };
+
+  if (missingPrice.length) {
+    renderAlert(alerts, {
+      title: 'Some items need a price',
+      body: `${missingPrice.length} item(s) show “${PRICE_ON_REQUEST}” and cannot be checked out online.`,
+      hints: ['Remove those lines in your cart or contact us to complete the order.'],
+    });
+  }
+
+  syncSubmitState(missingPrice);
+
+  return missingPrice.length ? null : { lines, totals };
 }
 
 form?.addEventListener('submit', async (event) => {
@@ -113,14 +154,14 @@ form?.addEventListener('submit', async (event) => {
       return;
     }
     renderAlert(alerts, {
-      title: 'Order created without checkout URL',
-      body: 'The API accepted the order but did not return checkoutUrl.',
-      hints: ['Check payment configuration on the Areza developer account.'],
+      title: 'Order created without checkout link',
+      body: 'Your order was saved but we could not open payment. Please contact support.',
+      hints: [],
     });
   } catch (err) {
     renderAlert(alerts, err.details || { title: 'Checkout failed', body: err.message, hints: [] });
   } finally {
-    if (submitBtn) submitBtn.disabled = false;
+    buildSummary();
   }
 });
 

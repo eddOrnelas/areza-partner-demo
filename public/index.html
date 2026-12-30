@@ -12,9 +12,9 @@
       <a class="brand" href="/" data-store-name>Partner Store</a>
       <nav class="nav" aria-label="Primary">
         <a href="/" data-nav="/">Home</a>
-        <a href="/catalog.html" data-nav="/catalog.html">Shop</a>
-        <a href="/cart.html" data-nav="/cart.html">Cart (<span data-cart-count>0</span>)</a>
-        <a href="/orders.html" data-nav="/orders.html">Orders</a>
+        <a href="/shop" data-nav="/shop">Shop</a>
+        <a href="/cart" data-nav="/cart">Cart (<span data-cart-count>0</span>)</a>
+        <a href="/orders" data-nav="/orders">Orders</a>
       </nav>
     </div>
   </header>
@@ -24,8 +24,8 @@
       <h1 data-store-name>Partner Store</h1>
       <p class="hero-lead" data-store-tagline>Curated catalog · Areza fulfills and ships</p>
       <div class="hero-cta">
-        <a class="btn" href="/catalog.html">Browse catalog</a>
-        <a class="btn secondary" href="/orders.html">Track an order</a>
+        <a class="btn" href="/shop">Browse catalog</a>
+        <a class="btn secondary" href="/orders">Track an order</a>
       </div>
     </section>
     <section class="trust-band" aria-label="Fulfillment">
@@ -40,14 +40,14 @@
         <span class="trust-icon" aria-hidden="true">🔒</span>
         <div>
           <strong>Secure checkout</strong>
-          <p class="meta">Orders are created via the Partner API; buyers pay on Areza’s Stripe Checkout page.</p>
+          <p class="meta">You are redirected to a secure Stripe checkout page to complete payment.</p>
         </div>
       </div>
       <div class="trust-item">
         <span class="trust-icon" aria-hidden="true">📦</span>
         <div>
           <strong>Live catalog</strong>
-          <p class="meta" id="home-catalog-note">Pricing and stock come from your partner key — no invented product data.</p>
+          <p class="meta" id="home-catalog-note">Pricing and stock update from our live catalog.</p>
         </div>
       </div>
     </section>
@@ -55,14 +55,14 @@
     <section class="section-block">
       <div class="section-head">
         <h2>Shop by category</h2>
-        <a href="/catalog.html">View all</a>
+        <a href="/shop">View all</a>
       </div>
       <div id="category-tiles" class="category-tiles"></div>
     </section>
     <section class="section-block">
       <div class="section-head">
         <h2>Featured products</h2>
-        <a href="/catalog.html">Shop all</a>
+        <a href="/shop">Shop all</a>
       </div>
       <div id="featured-grid" class="product-grid"></div>
     </section>
@@ -75,9 +75,8 @@
         <p class="meta" data-footer-trust></p>
       </div>
       <div class="footer-links">
-        <a href="/catalog.html">Shop</a>
-        <a href="/orders.html">Orders</a>
-        <a href="https://developers.arezaportal.com" target="_blank" rel="noopener">Developer portal</a>
+        <a href="/shop">Shop</a>
+        <a href="/orders">Orders</a>
       </div>
     </div>
     <p class="footer-legal">Example partner storefront · MIT license</p>

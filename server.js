@@ -4,6 +4,11 @@ const path = require('path');
 const express = require('express');
 const { createArezaClient } = require('./lib/arezaClient');
 const {
+  normalizeListResponse,
+  normalizeDetailResponse,
+  collectCategoriesFromProducts,
+} = require('./lib/catalogNormalize');
+const {
   clearAdminCookie,
   getAdminPassword,
   isAdminEnabled,
@@ -60,6 +65,21 @@ function requireAdmin(req, res, next) {
   }
   return next();
 }
+
+const CLEAN_PAGE_ROUTES = {
+  '/shop': 'catalog.html',
+  '/catalog': 'catalog.html',
+  '/cart': 'cart.html',
+  '/checkout': 'checkout.html',
+  '/orders': 'orders.html',
+  '/product': 'product.html',
+};
+
+Object.entries(CLEAN_PAGE_ROUTES).forEach(([route, file]) => {
+  app.get(route, (_req, res) => {
+    res.sendFile(path.join(__dirname, 'public', file));
+  });
+});
 
 app.get('/admin', (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
@@ -194,20 +214,16 @@ app.get('/api/admin/dashboard', requireAdmin, async (_req, res) => {
   });
 });
 
-app.use((req, res, next) => {
-  if (req.path === '/admin.html') {
-    return res.status(404).json({ success: false, error: 'Not found' });
-  }
-  return next();
-});
-
-app.use(express.static(path.join(__dirname, 'public')));
-
 /**
  * Map Areza API failures to a consistent BFF envelope for the demo UI.
  */
-function proxyResponse(res, upstream) {
-  const payload = upstream.data || { success: false, error: 'Empty response from Areza API' };
+function proxyResponse(res, upstream, options = {}) {
+  let payload = upstream.data || { success: false, error: 'Empty response from Areza API' };
+  if (options.normalize === 'list' && upstream.ok) {
+    payload = normalizeListResponse(payload);
+  } else if (options.normalize === 'detail' && upstream.ok) {
+    payload = normalizeDetailResponse(payload);
+  }
   if (upstream.rateLimit.limit) {
     res.set({
       'X-RateLimit-Limit': upstream.rateLimit.limit,
@@ -264,10 +280,40 @@ app.get('/api/catalog/products', async (req, res) => {
       search: req.query.search,
       sort: req.query.sort,
     });
-    return proxyResponse(res, upstream);
+    return proxyResponse(res, upstream, { normalize: 'list' });
   } catch (err) {
     console.error('[demo] catalog list failed:', err.message);
     return res.status(502).json({ success: false, error: 'Could not reach Areza API', guidance: 'Check AREZA_API_BASE_URL and network connectivity.' });
+  }
+});
+
+app.get('/api/catalog/categories', async (_req, res) => {
+  if (!areza.hasApiKey) return configurationError(res);
+  const categoryMap = new Map();
+  try {
+    let page = 1;
+    let totalPages = 1;
+    const maxPages = 25;
+    while (page <= totalPages && page <= maxPages) {
+      const upstream = await areza.listProducts({ page, limit: 100 });
+      if (!upstream.ok) {
+        return proxyResponse(res, upstream, { normalize: 'list' });
+      }
+      const payload = normalizeListResponse(upstream.data || {});
+      const products = payload.products || [];
+      collectCategoriesFromProducts(products).forEach((cat, slug) => {
+        categoryMap.set(slug, cat);
+      });
+      const pg = payload.pagination || {};
+      totalPages = Number(pg.totalPages) || 1;
+      if (!products.length) break;
+      page += 1;
+    }
+    const categories = [...categoryMap.values()].sort((a, b) => a.name.localeCompare(b.name));
+    return res.json({ success: true, categories });
+  } catch (err) {
+    console.error('[demo] categories failed:', err.message);
+    return res.status(502).json({ success: false, error: 'Could not reach Areza API' });
   }
 });
 
@@ -275,7 +321,7 @@ app.get('/api/catalog/products/:slugOrId', async (req, res) => {
   if (!areza.hasApiKey) return configurationError(res);
   try {
     const upstream = await areza.getProduct(req.params.slugOrId);
-    return proxyResponse(res, upstream);
+    return proxyResponse(res, upstream, { normalize: 'detail' });
   } catch (err) {
     console.error('[demo] catalog detail failed:', err.message);
     return res.status(502).json({ success: false, error: 'Could not reach Areza API' });
@@ -314,6 +360,22 @@ app.get('/api/orders/:orderId', async (req, res) => {
     console.error('[demo] get order failed:', err.message);
     return res.status(502).json({ success: false, error: 'Could not reach Areza API' });
   }
+});
+
+app.use((req, res, next) => {
+  if (req.path === '/admin.html') {
+    return res.status(404).json({ success: false, error: 'Not found' });
+  }
+  return next();
+});
+
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('*', (req, res, next) => {
+  if (req.method !== 'GET') return next();
+  if (req.path.startsWith('/api/')) return next();
+  if (req.path.includes('.')) return next();
+  return res.status(404).sendFile(path.join(__dirname, 'public', '404.html'));
 });
 
 app.listen(PORT, () => {

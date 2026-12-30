@@ -217,7 +217,19 @@ async function loadDashboard() {
   }
 }
 
+async function applyStoreBranding() {
+  try {
+    const cfg = await fetch('/api/config').then((r) => r.json());
+    const name = cfg.storeName || 'Partner Store';
+    document.querySelectorAll('[data-store-name]').forEach((el) => { el.textContent = name; });
+    document.title = `Store admin · ${name}`;
+  } catch {
+    /* default branding stays */
+  }
+}
+
 async function init() {
+  await applyStoreBranding();
   try {
     const session = await api('/api/admin/session');
     if (!session.enabled) {
