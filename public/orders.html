@@ -3,25 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Orders · Areza Partner Demo</title>
+  <title>Orders</title>
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="/">Areza Partner Demo Store</a>
-      <nav class="nav">
-        <a href="/" data-nav="/">Catalog</a>
+      <a class="brand" href="/" data-store-name>Partner Store</a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/" data-nav="/">Home</a>
+        <a href="/catalog.html" data-nav="/catalog.html">Shop</a>
         <a href="/cart.html" data-nav="/cart.html">Cart (<span data-cart-count>0</span>)</a>
         <a href="/orders.html" data-nav="/orders.html">Orders</a>
       </nav>
     </div>
   </header>
   <main>
-    <h1>Developer orders</h1>
-    <p class="meta">Loaded via <code>GET /api/partner/v1/orders</code> for the developer account linked to your API key.</p>
+    <h1>Orders</h1>
+    <p class="meta">Orders for your Partner API developer account. Look up by order ID or browse recent orders.</p>
+    <form id="order-lookup" class="toolbar lookup-toolbar">
+      <input type="search" name="orderId" id="order-lookup-input" placeholder="Order ID (optional filter)" aria-label="Order ID">
+      <button type="submit">Look up</button>
+    </form>
     <div id="alerts"></div>
-    <section id="order-detail"></section>
+    <section id="order-detail" aria-live="polite"></section>
     <section id="orders-list"></section>
   </main>
   <script type="module" src="/js/orders.js"></script>

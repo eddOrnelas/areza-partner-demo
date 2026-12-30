@@ -3,41 +3,85 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Catalog · Areza Partner Demo</title>
+  <title>Home</title>
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="/">Areza Partner Demo Store</a>
-      <nav class="nav">
-        <a href="/" data-nav="/">Catalog</a>
+      <a class="brand" href="/" data-store-name>Partner Store</a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/" data-nav="/">Home</a>
+        <a href="/catalog.html" data-nav="/catalog.html">Shop</a>
         <a href="/cart.html" data-nav="/cart.html">Cart (<span data-cart-count>0</span>)</a>
         <a href="/orders.html" data-nav="/orders.html">Orders</a>
       </nav>
     </div>
   </header>
   <main>
-    <section class="hero">
-      <h1>Study storefront for the Areza Partner API</h1>
-      <p id="catalog-note">This demo loads catalog, pricing, and inventory only through your server-side partner key.</p>
+    <section class="hero hero-home">
+      <p class="eyebrow">Partner storefront</p>
+      <h1 data-store-name>Partner Store</h1>
+      <p class="hero-lead" data-store-tagline>Curated catalog · Areza fulfills and ships</p>
+      <div class="hero-cta">
+        <a class="btn" href="/catalog.html">Browse catalog</a>
+        <a class="btn secondary" href="/orders.html">Track an order</a>
+      </div>
+    </section>
+    <section class="trust-band" aria-label="Fulfillment">
+      <div class="trust-item">
+        <span class="trust-icon" aria-hidden="true">✓</span>
+        <div>
+          <strong>Areza fulfillment</strong>
+          <p class="meta">Physical goods ship from Areza after payment clears on Stripe.</p>
+        </div>
+      </div>
+      <div class="trust-item">
+        <span class="trust-icon" aria-hidden="true">🔒</span>
+        <div>
+          <strong>Secure checkout</strong>
+          <p class="meta">Orders are created via the Partner API; buyers pay on Areza’s Stripe Checkout page.</p>
+        </div>
+      </div>
+      <div class="trust-item">
+        <span class="trust-icon" aria-hidden="true">📦</span>
+        <div>
+          <strong>Live catalog</strong>
+          <p class="meta" id="home-catalog-note">Pricing and stock come from your partner key — no invented product data.</p>
+        </div>
+      </div>
     </section>
     <div id="alerts"></div>
-    <form id="search-form" class="toolbar">
-      <input id="search-input" type="search" name="search" placeholder="Search catalog…" aria-label="Search">
-      <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
-        <select id="category-filter" aria-label="Category">
-          <option value="">All categories</option>
-        </select>
-        <button type="submit">Search</button>
+    <section class="section-block">
+      <div class="section-head">
+        <h2>Shop by category</h2>
+        <a href="/catalog.html">View all</a>
       </div>
-    </form>
-    <div id="product-grid" class="product-grid"></div>
-    <div id="pagination"></div>
+      <div id="category-tiles" class="category-tiles"></div>
+    </section>
+    <section class="section-block">
+      <div class="section-head">
+        <h2>Featured products</h2>
+        <a href="/catalog.html">Shop all</a>
+      </div>
+      <div id="featured-grid" class="product-grid"></div>
+    </section>
   </main>
   <footer class="site-footer">
-    Reference implementation · MIT · Not affiliated with production Areza checkout branding.
+    <div class="footer-grid">
+      <div>
+        <strong data-store-name>Partner Store</strong>
+        <p class="meta" data-store-tagline></p>
+        <p class="meta" data-footer-trust></p>
+      </div>
+      <div class="footer-links">
+        <a href="/catalog.html">Shop</a>
+        <a href="/orders.html">Orders</a>
+        <a href="https://developers.arezaportal.com" target="_blank" rel="noopener">Developer portal</a>
+      </div>
+    </div>
+    <p class="footer-legal">Example partner storefront · MIT license</p>
   </footer>
-  <script type="module" src="/js/catalog.js"></script>
+  <script type="module" src="/js/home.js"></script>
 </body>
 </html>

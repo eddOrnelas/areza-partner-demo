@@ -54,6 +54,11 @@ npm run dev
 | `AREZA_API_BASE_URL` | `https://areza-backend-sscgh.ondigitalocean.app` | Partner API origin (no path suffix; the app appends `/api/partner/v1`). Use the base URL Areza gives you with your key—Areza may offer a branded API subdomain later. |
 | `AREZA_PARTNER_API_KEY` | *(required)* | Server-side partner key. **Never** embed in frontend code or commit to git. |
 | `DEMO_ADMIN_PASSWORD` | *(optional)* | Enables the server-side **demo admin** at [`/admin`](http://localhost:3000/admin). If unset, `/admin` explains that admin is disabled. Uses an HTTP-only session cookie after sign-in; does not change the public storefront. |
+| `STORE_NAME` | `Partner Store` | Header, hero, and document title branding. |
+| `STORE_TAGLINE` | *(see server default)* | Subtitle on home and footer. |
+| `STORE_FULFILLMENT_MESSAGE` | *(optional)* | Footer trust line about Areza fulfillment. |
+| `CHECKOUT_SUCCESS_PATH` | `/checkout-success.html` | Path Stripe returns to after payment (this app exposes full URLs to the API on checkout). |
+| `CHECKOUT_CANCEL_PATH` | `/checkout-cancel.html` | Path when the buyer abandons Stripe Checkout. |
 | `PORT` | `3000` | HTTP port for this demo server. |
 
 See `.env.example` for a safe template.
@@ -79,6 +84,11 @@ The marketing site at [arezaportal.com](https://arezaportal.com) is not the Part
 2. Cart persists in `localStorage`; line unit prices are `partnerPrice.amount` from the catalog payload.
 3. Checkout `POST /api/orders` proxies to Areza with `unitRetailPrice` set to that same partner price per line, then redirects the browser to `order.checkoutUrl` (Stripe).
 4. Orders page calls `/api/orders` for the developer linked to your key.
+5. After Stripe payment (or cancel), the buyer lands on `checkout-success.html` or `checkout-cancel.html`; order status updates on Areza’s side and appears on **Orders**.
+
+### Rebranding for your partner site
+
+Clone the repo, set `STORE_NAME` and `STORE_TAGLINE` (and optionally `STORE_FULFILLMENT_MESSAGE`) in the app environment, deploy, and point your domain at the Node process. All catalog copy and images still come **only** from the Partner API — never hard-code product descriptions in HTML.
 
 ## Partner API endpoints used
 
@@ -134,11 +144,29 @@ The admin dashboard shows:
 
 - Partner API **base URL**, whether an API key is configured, and a **masked key prefix** only (never the full secret).
 - A live **catalog probe** (HTTP status + latency).
-- **Recent orders** from `GET /orders` with links to the existing order detail page.
-- Catalog **count + sample** product names.
+- **Dashboard stats**: catalog product count, recent order count, and paid revenue on the current orders page.
+- **Orders table** with status filter and links to the public order detail page.
+- Catalog **sync status**, last check time, and sample product names.
+- **Store settings** (effective `STORE_NAME` / checkout return paths from env).
 - **Scope guidance** and links to [developers.arezaportal.com](https://developers.arezaportal.com) and your configured host’s `openapi.json`.
 
 Unauthenticated calls to `GET /api/admin/dashboard` return `401`. Direct access to `/admin.html` is blocked; use `/admin`.
+
+## Deploying (DigitalOcean App Platform)
+
+This app is a single **Web Service** (no build command):
+
+1. Connect this GitHub repo; branch `main`; **Run command** `npm start`.
+2. **Build command**: `npm install` (or leave default install).
+3. **HTTP port**: match `PORT` (DigitalOcean usually sets `PORT` automatically).
+4. Set **encrypted** environment variables in the app dashboard:
+   - `AREZA_PARTNER_API_KEY` (required)
+   - `AREZA_API_BASE_URL` if not using the default
+   - `DEMO_ADMIN_PASSWORD` if you want `/admin` in production
+   - `STORE_NAME`, `STORE_TAGLINE`, etc. for branding
+5. Do **not** expose the partner key in browser env or static files.
+
+Health check path: `GET /api/health` (returns JSON). Static pages are served from `public/`.
 
 ## Security notes
 
@@ -155,12 +183,15 @@ lib/arezaClient.js     # Server-side Partner API client
 lib/adminSession.js    # Demo admin cookie session helpers
 public/                # Static storefront (no bundler)
   admin.html           # Demo admin shell (served at GET /admin only)
-  index.html           # Catalog grid
+  index.html           # Home: hero, categories, featured products
+  catalog.html         # Shop grid: search, filters, sort, pagination
   product.html         # Detail + variants
   cart.html            # Cart with partner prices
   checkout.html        # Customer form → order + Stripe redirect
-  orders.html          # List / detail
-  js/                  # ES modules
+  checkout-success.html
+  checkout-cancel.html
+  orders.html          # List / detail + status timeline
+  js/                  # ES modules (layout, store config, pages)
   css/styles.css
 ```
 

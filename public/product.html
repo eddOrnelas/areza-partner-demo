@@ -3,25 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Product · Areza Partner Demo</title>
+  <title>Product</title>
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="/">Areza Partner Demo Store</a>
-      <nav class="nav">
-        <a href="/" data-nav="/">Catalog</a>
+      <a class="brand" href="/" data-store-name>Partner Store</a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/" data-nav="/">Home</a>
+        <a href="/catalog.html" data-nav="/catalog.html">Shop</a>
         <a href="/cart.html" data-nav="/cart.html">Cart (<span data-cart-count>0</span>)</a>
         <a href="/orders.html" data-nav="/orders.html">Orders</a>
       </nav>
     </div>
   </header>
   <main>
-    <p><a href="/">← Back to catalog</a></p>
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/catalog.html">Shop</a> <span aria-hidden="true">/</span> <span>Product</span>
+    </nav>
     <div id="alerts"></div>
     <div id="product-detail"></div>
   </main>
+  <footer class="site-footer">
+    <p class="meta" data-footer-trust></p>
+  </footer>
   <script type="module" src="/js/product.js"></script>
 </body>
 </html>

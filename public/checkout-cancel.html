@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout cancelled</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" data-store-name>Partner Store</a>
+    </div>
+  </header>
+  <main>
+    <section class="status-hero warn">
+      <h1>Checkout cancelled</h1>
+      <p>Your cart is unchanged. You can resume checkout when ready.</p>
+      <div class="hero-cta">
+        <a class="btn" href="/checkout.html">Return to checkout</a>
+        <a class="btn secondary" href="/cart.html">Edit cart</a>
+      </div>
+    </section>
+  </main>
+  <script type="module">
+    import { initLayout } from './js/layout.js';
+    initLayout({ pageTitle: 'Checkout cancelled' });
+  </script>
+</body>
+</html>

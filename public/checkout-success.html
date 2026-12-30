@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order placed</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" data-store-name>Partner Store</a>
+    </div>
+  </header>
+  <main>
+    <section class="status-hero success">
+      <h1>Thank you</h1>
+      <p>Payment is processing through Stripe on Areza. You can track fulfillment status on the orders page.</p>
+      <div class="hero-cta">
+        <a class="btn" href="/orders.html">View orders</a>
+        <a class="btn secondary" href="/catalog.html">Continue shopping</a>
+      </div>
+    </section>
+  </main>
+  <script type="module">
+    import { initLayout } from './js/layout.js';
+    initLayout({ pageTitle: 'Order placed' });
+  </script>
+</body>
+</html>

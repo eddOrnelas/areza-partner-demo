@@ -92,15 +92,45 @@ export function apiErrorMessage(response, body) {
   };
 }
 
-export function renderAlert(container, details) {
+export function renderAlert(container, details, { retryLabel, onRetry } = {}) {
   if (!container || !details) return;
+  const retryId = onRetry ? `err-retry-${Math.random().toString(36).slice(2, 8)}` : '';
   container.innerHTML = `
-    <div class="alert error">
+    <div class="alert error" role="alert">
       <h2>${escapeHtml(details.title)}</h2>
       <p>${escapeHtml(details.body || '')}</p>
       ${details.hints?.length ? `<ul>${details.hints.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>` : ''}
+      ${onRetry ? `<p class="form-actions"><button type="button" class="secondary" id="${retryId}">${escapeHtml(retryLabel || 'Try again')}</button></p>` : ''}
     </div>
   `;
+  if (onRetry) {
+    document.getElementById(retryId)?.addEventListener('click', () => onRetry());
+  }
+}
+
+export function skeletonProductGrid(count = 8) {
+  return Array.from({ length: count }, () => `
+    <article class="card skeleton-card" aria-hidden="true">
+      <div class="skeleton skeleton-img"></div>
+      <div class="card-body">
+        <div class="skeleton skeleton-line w80"></div>
+        <div class="skeleton skeleton-line w60"></div>
+        <div class="skeleton skeleton-line w40"></div>
+      </div>
+    </article>
+  `).join('');
+}
+
+export function sortProducts(products, sortKey) {
+  const list = [...(products || [])];
+  if (sortKey === 'price-asc') {
+    list.sort((a, b) => (a.partnerPrice?.amount ?? Infinity) - (b.partnerPrice?.amount ?? Infinity));
+  } else if (sortKey === 'price-desc') {
+    list.sort((a, b) => (b.partnerPrice?.amount ?? -Infinity) - (a.partnerPrice?.amount ?? -Infinity));
+  } else if (sortKey === 'name') {
+    list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+  }
+  return list;
 }
 
 export function escapeHtml(value) {

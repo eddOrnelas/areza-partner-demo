@@ -3,15 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Checkout · Areza Partner Demo</title>
+  <title>Checkout</title>
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="/">Areza Partner Demo Store</a>
-      <nav class="nav">
-        <a href="/" data-nav="/">Catalog</a>
+      <a class="brand" href="/" data-store-name>Partner Store</a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/" data-nav="/">Home</a>
+        <a href="/catalog.html" data-nav="/catalog.html">Shop</a>
         <a href="/cart.html" data-nav="/cart.html">Cart (<span data-cart-count>0</span>)</a>
         <a href="/orders.html" data-nav="/orders.html">Orders</a>
       </nav>
@@ -19,24 +20,25 @@
   </header>
   <main>
     <h1>Checkout</h1>
-    <p class="meta">Customer details are forwarded to <code>POST /api/partner/v1/orders</code>. Payment happens on the Stripe Checkout URL returned by Areza.</p>
+    <p class="meta">Submit creates an order via the Partner API; you will be redirected to Stripe Checkout on Areza.</p>
     <div id="alerts"></div>
-    <div class="detail-layout">
-      <form id="checkout-form">
+    <div class="detail-layout checkout-layout">
+      <form id="checkout-form" novalidate>
         <h2>Customer</h2>
-        <label>First name <input name="firstName" required></label>
-        <label>Last name <input name="lastName" required></label>
-        <label>Email <input name="email" type="email" required></label>
+        <label>First name <input name="firstName" required autocomplete="given-name" minlength="1"></label>
+        <label>Last name <input name="lastName" required autocomplete="family-name" minlength="1"></label>
+        <label>Email <input name="email" type="email" required autocomplete="email"></label>
+        <label>Phone <input name="phone" type="tel" autocomplete="tel" placeholder="Optional"></label>
         <h2>Shipping address</h2>
-        <label>Address <input name="address" required></label>
-        <label>Address line 2 <input name="address2"></label>
-        <label>City <input name="city" required></label>
-        <label>State / region <input name="state"></label>
-        <label>Postal code <input name="zipCode" required></label>
-        <label>Country <input name="country" value="US" required></label>
-        <p class="form-actions"><button type="submit">Place order &amp; pay with Stripe</button></p>
+        <label>Address <input name="address" required autocomplete="address-line1"></label>
+        <label>Address line 2 <input name="address2" autocomplete="address-line2"></label>
+        <label>City <input name="city" required autocomplete="address-level2"></label>
+        <label>State / region <input name="state" autocomplete="address-level1"></label>
+        <label>Postal code <input name="zipCode" required autocomplete="postal-code"></label>
+        <label>Country <input name="country" value="US" required autocomplete="country-name"></label>
+        <p class="form-actions"><button type="submit" id="submit-order">Place order &amp; pay</button></p>
       </form>
-      <div id="order-summary" class="pricing-breakdown"></div>
+      <div id="order-summary" class="pricing-breakdown checkout-summary"></div>
     </div>
   </main>
   <script type="module" src="/js/checkout.js"></script>

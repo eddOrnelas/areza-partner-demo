@@ -1,17 +1,19 @@
+import { initLayout } from './layout.js';
 import {
   escapeHtml,
   formatMoney,
-  setActiveNav,
 } from './utils.js';
 import {
   readCart,
   setLineQty,
   removeLine,
   cartTotals,
+  clearCart,
 } from './cart.js';
 
 const linesEl = document.querySelector('#cart-lines');
 const totalsEl = document.querySelector('#cart-totals');
+const alerts = document.querySelector('#alerts');
 
 function lineUnitPrice(line) {
   return line.retailUnitPrice ?? line.partnerUnitPrice;
@@ -20,13 +22,13 @@ function lineUnitPrice(line) {
 function render() {
   const lines = readCart();
   if (!lines.length) {
-    linesEl.innerHTML = '<div class="empty-state">Your cart is empty. Browse the <a href="/">catalog</a>.</div>';
+    linesEl.innerHTML = '<div class="empty-state">Your cart is empty. <a href="/catalog.html">Browse the catalog</a>.</div>';
     totalsEl.innerHTML = '';
     return;
   }
 
   linesEl.innerHTML = `
-    <table class="table">
+    <table class="table cart-table">
       <thead>
         <tr>
           <th>Product</th>
@@ -46,9 +48,9 @@ function render() {
               <div class="meta"><code>${escapeHtml(line.slugOrId)}</code></div>
             </td>
             <td>${unit != null ? formatMoney(unit, line.currency) : '—'}</td>
-            <td><input type="number" min="1" value="${line.qty}" data-qty="${escapeHtml(line.slugOrId)}" style="max-width:5rem"></td>
+            <td><input type="number" min="1" value="${line.qty}" data-qty="${escapeHtml(line.slugOrId)}" class="qty-input" aria-label="Quantity for ${escapeHtml(line.name)}"></td>
             <td>${unit != null ? formatMoney(unit * line.qty, line.currency) : '—'}</td>
-            <td><button type="button" class="secondary" data-remove="${escapeHtml(line.slugOrId)}">Remove</button></td>
+            <td><button type="button" class="secondary btn-small" data-remove="${escapeHtml(line.slugOrId)}">Remove</button></td>
           </tr>
         `;
         }).join('')}
@@ -58,15 +60,23 @@ function render() {
 
   const totals = cartTotals(lines);
   totalsEl.innerHTML = `
-    <div class="pricing-breakdown">
-      <h2>Cart total</h2>
+    <div class="pricing-breakdown cart-summary">
+      <h2>Summary</h2>
       <dl>
         <dt>Subtotal</dt>
         <dd><strong>${formatMoney(totals.subtotal, totals.currency)}</strong></dd>
       </dl>
-      <a class="btn" href="/checkout.html">Continue to checkout</a>
+      <div class="form-actions row-actions">
+        <a class="btn" href="/checkout.html">Continue to checkout</a>
+        <button type="button" class="secondary" id="clear-cart">Clear cart</button>
+      </div>
     </div>
   `;
+
+  document.querySelector('#clear-cart')?.addEventListener('click', () => {
+    clearCart();
+    render();
+  });
 }
 
 linesEl?.addEventListener('change', (event) => {
@@ -83,5 +93,4 @@ linesEl?.addEventListener('click', (event) => {
   render();
 });
 
-setActiveNav();
-render();
+initLayout({ pageTitle: 'Cart' }).then(render);

@@ -1,11 +1,11 @@
 import './cart.js';
 import { demoApi } from './api.js';
+import { initLayout } from './layout.js';
 import {
   escapeHtml,
   formatMoney,
   getQueryParam,
   renderAlert,
-  setActiveNav,
 } from './utils.js';
 
 const listEl = document.querySelector('#orders-list');
@@ -19,19 +19,48 @@ function statusBadges(order) {
   `;
 }
 
-async function loadList(page = 1) {
+function orderTimeline(order) {
+  const steps = [
+    { key: 'placed', label: 'Order placed', done: Boolean(order.createdAt), at: order.createdAt },
+    { key: 'payment', label: 'Payment', done: order.paymentStatus === 'paid', at: order.paidAt, detail: order.paymentStatus },
+    { key: 'fulfillment', label: 'Fulfillment', done: order.shipmentStatus && order.shipmentStatus !== 'pending', at: null, detail: order.shipmentStatus },
+    { key: 'shipped', label: 'Shipped', done: Boolean(order.trackingNumber), at: null, detail: order.trackingNumber ? `Tracking ${order.trackingNumber}` : '' },
+  ];
+  return `
+    <ol class="timeline">
+      ${steps.map((step) => `
+        <li class="timeline-step ${step.done ? 'done' : ''}">
+          <span class="timeline-dot" aria-hidden="true"></span>
+          <div>
+            <strong>${escapeHtml(step.label)}</strong>
+            ${step.detail ? `<div class="meta">${escapeHtml(step.detail)}</div>` : ''}
+            ${step.at ? `<div class="meta">${new Date(step.at).toLocaleString()}</div>` : ''}
+          </div>
+        </li>
+      `).join('')}
+    </ol>
+  `;
+}
+
+async function loadList(page = 1, filterId = '') {
   listEl.innerHTML = '<p class="meta">Loading orders…</p>';
   try {
     const data = await demoApi(`/api/orders?page=${page}&limit=20`);
-    if (!data.orders?.length) {
-      listEl.innerHTML = '<div class="empty-state">No orders yet for this developer API key.</div>';
+    let orders = data.orders || [];
+    if (filterId) {
+      orders = orders.filter((o) => String(o.id).includes(filterId) || String(o.externalRef || '').includes(filterId));
+    }
+    if (!orders.length) {
+      listEl.innerHTML = '<div class="empty-state">No orders found. Place a test order from checkout.</div>';
       return;
     }
     listEl.innerHTML = `
+      <h2>Recent orders</h2>
       <table class="table">
         <thead>
           <tr>
             <th>Order</th>
+            <th>Customer</th>
             <th>Created</th>
             <th>Total</th>
             <th>Status</th>
@@ -39,9 +68,10 @@ async function loadList(page = 1) {
           </tr>
         </thead>
         <tbody>
-          ${data.orders.map((order) => `
+          ${orders.map((order) => `
             <tr>
               <td><code>${escapeHtml(order.id)}</code><div class="meta">${escapeHtml(order.externalRef || '')}</div></td>
+              <td>${escapeHtml(order.customer?.email || '—')}</td>
               <td>${order.createdAt ? new Date(order.createdAt).toLocaleString() : '—'}</td>
               <td>${formatMoney(order.subtotal, order.currency)}</td>
               <td>${statusBadges(order)}</td>
@@ -52,39 +82,41 @@ async function loadList(page = 1) {
       </table>`;
   } catch (err) {
     listEl.innerHTML = '';
-    renderAlert(alerts, err.details || { title: 'Orders error', body: err.message, hints: [] });
+    renderAlert(alerts, err.details || { title: 'Orders error', body: err.message, hints: [] }, {
+      onRetry: () => loadList(page, filterId),
+    });
   }
 }
 
 async function loadDetail(orderId) {
   detailEl.innerHTML = '<p class="meta">Loading order…</p>';
+  listEl.innerHTML = '';
   try {
     const data = await demoApi(`/api/orders/${encodeURIComponent(orderId)}`);
     const order = data.order;
     detailEl.innerHTML = `
+      <p><a href="/orders.html">← All orders</a></p>
       <h2>Order <code>${escapeHtml(order.id)}</code></h2>
       <p>${statusBadges(order)}</p>
+      ${orderTimeline(order)}
       <dl class="pricing-breakdown">
-        <dt>Subtotal charged to customer</dt>
+        <dt>Subtotal</dt>
         <dd>${formatMoney(order.subtotal, order.currency)}</dd>
-        <dt>Payment</dt>
-        <dd>${escapeHtml(order.paymentStatus)}${order.paidAt ? ` · paid ${new Date(order.paidAt).toLocaleString()}` : ''}</dd>
-        <dt>Fulfillment</dt>
-        <dd>${escapeHtml(order.shipmentStatus || 'pending')} ${order.trackingNumber ? `· tracking ${escapeHtml(order.trackingNumber)}` : ''}</dd>
-        <dt>Checkout link</dt>
+        <dt>Customer</dt>
+        <dd>${escapeHtml(order.customer?.firstName || '')} ${escapeHtml(order.customer?.lastName || '')} · ${escapeHtml(order.customer?.email || '')}</dd>
+        <dt>Checkout</dt>
         <dd>${order.checkoutUrl ? `<a href="${escapeHtml(order.checkoutUrl)}" target="_blank" rel="noopener">Open Stripe Checkout</a>` : '—'}</dd>
       </dl>
       <h3>Line items</h3>
       <table class="table">
         <thead>
-          <tr><th>Item</th><th>Qty</th><th>Profile price</th><th>Retail price</th><th>Line total</th></tr>
+          <tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Line total</th></tr>
         </thead>
         <tbody>
           ${(order.items || []).map((line) => `
             <tr>
               <td>${escapeHtml(line.name)}<div class="meta"><code>${escapeHtml(line.slug)}</code></div></td>
               <td>${line.qty}</td>
-              <td>${formatMoney(line.unitProfilePrice, order.currency)}</td>
               <td>${formatMoney(line.unitRetailPrice, order.currency)}</td>
               <td>${formatMoney(line.lineTotal, order.currency)}</td>
             </tr>
@@ -94,14 +126,25 @@ async function loadDetail(orderId) {
     `;
   } catch (err) {
     detailEl.innerHTML = '';
-    renderAlert(alerts, err.details || { title: 'Order detail error', body: err.message, hints: [] });
+    renderAlert(alerts, err.details || { title: 'Order detail error', body: err.message, hints: [] }, {
+      onRetry: () => loadDetail(orderId),
+    });
   }
 }
 
-setActiveNav();
-const orderId = getQueryParam('id');
-if (orderId) {
-  loadDetail(orderId);
-} else {
-  loadList();
-}
+document.querySelector('#order-lookup')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const id = new FormData(e.target).get('orderId');
+  const trimmed = String(id || '').trim();
+  if (trimmed) {
+    window.location.href = `/orders.html?id=${encodeURIComponent(trimmed)}`;
+  } else {
+    loadList();
+  }
+});
+
+initLayout({ pageTitle: 'Orders' }).then(() => {
+  const orderId = getQueryParam('id');
+  if (orderId) loadDetail(orderId);
+  else loadList();
+});

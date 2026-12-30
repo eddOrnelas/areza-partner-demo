@@ -30,6 +30,19 @@ const ADMIN_SCOPES = [
 
 const DEVELOPER_PORTAL_URL = 'https://developers.arezaportal.com';
 
+function storeConfigPayload() {
+  return {
+    storeName: String(process.env.STORE_NAME || 'Partner Store').trim() || 'Partner Store',
+    storeTagline: String(process.env.STORE_TAGLINE || 'Curated catalog · Areza fulfills and ships').trim(),
+    fulfillmentMessage: String(
+      process.env.STORE_FULFILLMENT_MESSAGE
+        || 'Payment and fulfillment are handled by Areza — your partner backend for catalog, orders, and Stripe checkout.',
+    ).trim(),
+    checkoutSuccessPath: process.env.CHECKOUT_SUCCESS_PATH || '/checkout-success.html',
+    checkoutCancelPath: process.env.CHECKOUT_CANCEL_PATH || '/checkout-cancel.html',
+  };
+}
+
 function adminUnauthorized(res) {
   return res.status(401).json({ success: false, error: 'Admin authentication required' });
 }
@@ -116,8 +129,8 @@ app.get('/api/admin/dashboard', requireAdmin, async (_req, res) => {
     }
   }
 
-  let catalog = { total: null, sample: [] };
-  let orders = { items: [] };
+  let catalog = { total: null, sample: [], syncStatus: 'unknown', lastCheckedAt: new Date().toISOString() };
+  let orders = { items: [], totalCount: null, revenue: null, currency: 'USD' };
 
   if (areza.hasApiKey) {
     try {
@@ -129,20 +142,37 @@ app.get('/api/admin/dashboard', requireAdmin, async (_req, res) => {
           id: p.id,
           slug: p.slug,
           name: p.name,
+          inStock: p.availability?.inStock,
         }));
+        catalog.syncStatus = catalogTest.success ? 'live' : 'error';
+      } else {
+        catalog.syncStatus = 'error';
       }
     } catch {
-      /* dashboard degrades gracefully */
+      catalog.syncStatus = 'error';
     }
     try {
-      const orderList = await areza.listOrders({ page: 1, limit: 10 });
+      const orderList = await areza.listOrders({ page: 1, limit: 50 });
       if (orderList.ok && orderList.data?.orders) {
         orders.items = orderList.data.orders;
+        orders.totalCount = orderList.data.pagination?.total ?? orderList.data.orders.length;
+        let revenue = 0;
+        let currency = 'USD';
+        orderList.data.orders.forEach((o) => {
+          if (o.paymentStatus === 'paid' && Number.isFinite(Number(o.subtotal))) {
+            revenue += Number(o.subtotal);
+            currency = o.currency || currency;
+          }
+        });
+        orders.revenue = Math.round(revenue * 100) / 100;
+        orders.currency = currency;
       }
     } catch {
       /* dashboard degrades gracefully */
     }
   }
+
+  const store = storeConfigPayload();
 
   const openApiJson = `${areza.baseUrl}/openapi.json`;
 
@@ -160,6 +190,7 @@ app.get('/api/admin/dashboard', requireAdmin, async (_req, res) => {
       developerPortal: DEVELOPER_PORTAL_URL,
       openApiJson,
     },
+    store,
   });
 });
 
@@ -210,11 +241,16 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-app.get('/api/config', (_req, res) => {
+app.get('/api/config', (req, res) => {
+  const store = storeConfigPayload();
+  const origin = `${req.protocol}://${req.get('host')}`;
   res.json({
     success: true,
     apiBase: areza.baseUrl,
     hasApiKey: areza.hasApiKey,
+    ...store,
+    checkoutSuccessUrl: `${origin}${store.checkoutSuccessPath}`,
+    checkoutCancelUrl: `${origin}${store.checkoutCancelPath}`,
   });
 });
 
@@ -226,6 +262,7 @@ app.get('/api/catalog/products', async (req, res) => {
       limit: req.query.limit,
       category: req.query.category,
       search: req.query.search,
+      sort: req.query.sort,
     });
     return proxyResponse(res, upstream);
   } catch (err) {

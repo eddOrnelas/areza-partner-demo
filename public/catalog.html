@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shop</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/" data-store-name>Partner Store</a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/" data-nav="/">Home</a>
+        <a href="/catalog.html" data-nav="/catalog.html">Shop</a>
+        <a href="/cart.html" data-nav="/cart.html">Cart (<span data-cart-count>0</span>)</a>
+        <a href="/orders.html" data-nav="/orders.html">Orders</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="page-intro">
+      <h1>Catalog</h1>
+      <p class="meta" id="catalog-note">Products, prices, and inventory from the Areza Partner API.</p>
+    </div>
+    <div id="alerts"></div>
+    <form id="search-form" class="toolbar catalog-toolbar" role="search">
+      <input id="search-input" type="search" name="search" placeholder="Search products…" aria-label="Search products">
+      <div class="toolbar-actions">
+        <select id="category-filter" aria-label="Category">
+          <option value="">All categories</option>
+        </select>
+        <select id="sort-select" aria-label="Sort by">
+          <option value="">Default</option>
+          <option value="name">Name (A–Z)</option>
+          <option value="price-asc">Price (low to high)</option>
+          <option value="price-desc">Price (high to low)</option>
+        </select>
+        <button type="submit">Apply</button>
+      </div>
+    </form>
+    <div id="product-grid" class="product-grid" aria-live="polite"></div>
+    <div id="pagination"></div>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-grid">
+      <div>
+        <strong data-store-name>Partner Store</strong>
+        <p class="meta" data-footer-trust></p>
+      </div>
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/orders.html">Orders</a>
+      </div>
+    </div>
+  </footer>
+  <script type="module" src="/js/catalog.js"></script>
+</body>
+</html>

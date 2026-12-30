@@ -3,6 +3,8 @@ import { escapeHtml, formatMoney, renderAlert } from './utils.js';
 const root = document.querySelector('#admin-root');
 const alerts = document.querySelector('#alerts');
 
+let ordersCache = [];
+
 async function api(path, options = {}) {
   const res = await fetch(path, {
     credentials: 'same-origin',
@@ -32,7 +34,7 @@ function renderLogin() {
   root.innerHTML = `
     <div class="admin-login">
       <h1>Demo admin</h1>
-      <p class="meta">Sign in with the demo admin password configured on the server. This area is for developers running the repo locally — not exposed to store customers.</p>
+      <p class="meta">Sign in with the demo admin password configured on the server.</p>
       <form id="admin-login-form" class="admin-card">
         <label>Password
           <input type="password" name="password" autocomplete="current-password" required>
@@ -62,7 +64,7 @@ function renderLogin() {
 function catalogTestHtml(test) {
   if (!test) return '<p class="meta">—</p>';
   if (test.error) {
-    return `<p class="alert error" style="margin-top:0">${escapeHtml(test.error)}</p>
+    return `<p class="alert error admin-alert">${escapeHtml(test.error)}</p>
       <p class="meta">${escapeHtml(test.guidance || '')}</p>`;
   }
   const ok = test.success;
@@ -72,9 +74,13 @@ function catalogTestHtml(test) {
     ${test.message ? `<p class="meta">${escapeHtml(test.message)}</p>` : ''}`;
 }
 
-function ordersTable(orders) {
-  if (!orders?.length) {
-    return '<p class="meta">No orders returned for this API key.</p>';
+function ordersTable(orders, statusFilter) {
+  let rows = orders || [];
+  if (statusFilter && statusFilter !== 'all') {
+    rows = rows.filter((o) => o.paymentStatus === statusFilter || o.orderStatus === statusFilter);
+  }
+  if (!rows.length) {
+    return '<p class="meta">No orders match this filter.</p>';
   }
   return `
     <table class="table">
@@ -82,7 +88,7 @@ function ordersTable(orders) {
         <tr><th>Order</th><th>Date</th><th>Total</th><th>Status</th><th></th></tr>
       </thead>
       <tbody>
-        ${orders.map((order) => `
+        ${rows.map((order) => `
           <tr>
             <td><code>${escapeHtml(order.id)}</code></td>
             <td>${order.createdAt ? new Date(order.createdAt).toLocaleString() : '—'}</td>
@@ -96,13 +102,28 @@ function ordersTable(orders) {
 }
 
 function renderDashboard(data) {
-  const { connection, catalog, orders, links, scopes } = data;
+  const { connection, catalog, orders, links, scopes, store } = data;
+  ordersCache = orders.items || [];
+
   root.innerHTML = `
-    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem">
+    <div class="admin-header-row">
       <h1>Demo admin</h1>
       <button type="button" class="secondary" id="admin-logout">Sign out</button>
     </div>
-    <p class="meta">Operational view for this demo server. API keys are never shown in full — only configuration status and a masked prefix.</p>
+    <div class="admin-stats">
+      <div class="stat-card">
+        <span class="stat-value">${escapeHtml(String(catalog.total ?? '—'))}</span>
+        <span class="stat-label">Catalog products</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value">${escapeHtml(String(orders.totalCount ?? orders.items?.length ?? '—'))}</span>
+        <span class="stat-label">Orders (recent page)</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value">${orders.revenue != null ? formatMoney(orders.revenue, orders.currency) : '—'}</span>
+        <span class="stat-label">Paid revenue (recent)</span>
+      </div>
+    </div>
     <div class="admin-grid">
       <section class="admin-card">
         <h2>API connection</h2>
@@ -111,21 +132,38 @@ function renderDashboard(data) {
           <div><dt>Key configured</dt><dd>${connection.key.configured ? 'Yes' : 'No'}</dd></div>
           <div><dt>Key prefix</dt><dd>${connection.key.configured ? `<code class="key-mask">${escapeHtml(connection.key.maskedPrefix)}</code>` : '—'}</dd></div>
         </dl>
-        <h3 style="font-size:0.95rem;padding-top:0.75rem">Catalog probe</h3>
+        <h3 class="admin-subhead">Catalog probe</h3>
         ${catalogTestHtml(connection.catalogTest)}
       </section>
       <section class="admin-card">
-        <h2>Catalog snapshot</h2>
-        <p>Total products (this page): <strong>${escapeHtml(String(catalog.total ?? '—'))}</strong></p>
-        ${catalog.sample?.length ? `<ul class="sample-list">${catalog.sample.map((p) => `<li>${escapeHtml(p.name)} <span class="meta">(${escapeHtml(p.slug || p.id || '')})</span></li>`).join('')}</ul>` : '<p class="meta">No sample products.</p>'}
+        <h2>Catalog sync</h2>
+        <p>Status: <span class="badge ${catalog.syncStatus === 'live' ? 'in-stock' : 'unknown'}">${escapeHtml(catalog.syncStatus || 'unknown')}</span></p>
+        <p class="meta">Last checked ${catalog.lastCheckedAt ? new Date(catalog.lastCheckedAt).toLocaleString() : '—'}</p>
+        ${catalog.sample?.length ? `<ul class="sample-list">${catalog.sample.map((p) => `<li>${escapeHtml(p.name)} <span class="meta">(${escapeHtml(p.slug || p.id || '')}) ${p.inStock ? 'in stock' : 'check stock'}</span></li>`).join('')}</ul>` : '<p class="meta">No sample products.</p>'}
+      </section>
+      <section class="admin-card admin-card-wide">
+        <div class="section-head">
+          <h2>Orders</h2>
+          <select id="order-status-filter" aria-label="Filter by status">
+            <option value="all">All statuses</option>
+            <option value="paid">Payment: paid</option>
+            <option value="pending">Payment: pending</option>
+            <option value="processing">Fulfillment: processing</option>
+          </select>
+        </div>
+        <div id="admin-orders-table">${ordersTable(ordersCache, 'all')}</div>
       </section>
       <section class="admin-card">
-        <h2>Recent orders</h2>
-        ${ordersTable(orders.items)}
+        <h2>Store settings</h2>
+        <dl class="stat-row">
+          <div><dt>STORE_NAME</dt><dd>${escapeHtml(store.storeName)}</dd></div>
+          <div><dt>STORE_TAGLINE</dt><dd>${escapeHtml(store.storeTagline)}</dd></div>
+          <div><dt>Success URL path</dt><dd><code>${escapeHtml(store.checkoutSuccessPath)}</code></dd></div>
+          <div><dt>Cancel URL path</dt><dd><code>${escapeHtml(store.checkoutCancelPath)}</code></dd></div>
+        </dl>
       </section>
       <section class="admin-card">
         <h2>Partner API scopes</h2>
-        <p class="meta">Assign these in the <a href="${escapeHtml(links.developerPortal)}" target="_blank" rel="noopener">developer portal</a> for full demo functionality.</p>
         <table class="table scopes-table">
           <thead><tr><th>Scope</th><th>Used for</th></tr></thead>
           <tbody>
@@ -136,14 +174,20 @@ function renderDashboard(data) {
       <section class="admin-card">
         <h2>Developer resources</h2>
         <div class="admin-links">
-          <a class="btn secondary" href="${escapeHtml(links.developerPortal)}" target="_blank" rel="noopener">developers.arezaportal.com</a>
+          <a class="btn secondary" href="${escapeHtml(links.developerPortal)}" target="_blank" rel="noopener">Developer portal</a>
           <a class="btn secondary" href="${escapeHtml(links.openApiJson)}" target="_blank" rel="noopener">openapi.json</a>
         </div>
       </section>
     </div>`;
+
   document.querySelector('#admin-logout').addEventListener('click', async () => {
     await api('/api/admin/logout', { method: 'POST', body: '{}' });
     renderLogin();
+  });
+
+  document.querySelector('#order-status-filter')?.addEventListener('change', (e) => {
+    const filter = e.target.value;
+    document.querySelector('#admin-orders-table').innerHTML = ordersTable(ordersCache, filter);
   });
 }
 

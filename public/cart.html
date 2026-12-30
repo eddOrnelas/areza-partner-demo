@@ -3,23 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cart · Areza Partner Demo</title>
+  <title>Cart</title>
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="/">Areza Partner Demo Store</a>
-      <nav class="nav">
-        <a href="/" data-nav="/">Catalog</a>
+      <a class="brand" href="/" data-store-name>Partner Store</a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/" data-nav="/">Home</a>
+        <a href="/catalog.html" data-nav="/catalog.html">Shop</a>
         <a href="/cart.html" data-nav="/cart.html">Cart (<span data-cart-count>0</span>)</a>
         <a href="/orders.html" data-nav="/orders.html">Orders</a>
       </nav>
     </div>
   </header>
   <main>
-    <h1>Shopping cart</h1>
-    <p class="meta">Line prices are the partner <code>partnerPrice</code> from the API (<code>pricing:read</code>).</p>
+    <h1>Your cart</h1>
+    <p class="meta">Saved locally in your browser. Line prices use <code>partnerPrice</code> from the catalog API.</p>
     <div id="alerts"></div>
     <div id="cart-lines"></div>
     <div id="cart-totals"></div>

@@ -74,6 +74,10 @@ export function removeLine(slugOrId) {
   writeCart(readCart().filter((line) => line.slugOrId !== slugOrId));
 }
 
+export function clearCart() {
+  writeCart([]);
+}
+
 export function cartTotals(lines) {
   let subtotal = 0;
   let currency = 'USD';
