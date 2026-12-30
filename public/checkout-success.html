@@ -15,16 +15,40 @@
   <main>
     <section class="status-hero success">
       <h1>Thank you</h1>
-      <p>Payment is processing through Stripe on Areza. You can track fulfillment status on the orders page.</p>
+      <p>Payment is processing through Stripe on Areza. Keep this confirmation for your records.</p>
+      <p id="order-confirm" class="order-confirm meta" hidden></p>
       <div class="hero-cta">
-        <a class="btn" href="/orders">View orders</a>
         <a class="btn secondary" href="/shop">Continue shopping</a>
       </div>
+      <p class="meta admin-order-hint" id="admin-hint" hidden>Store operators can look up fulfillment status in <a href="/admin">admin</a>.</p>
     </section>
   </main>
+  <footer class="site-footer"></footer>
   <script type="module">
     import { initLayout } from './js/layout.js';
+    import { escapeHtml, getQueryParam } from './js/utils.js';
+
     initLayout({ pageTitle: 'Order placed' });
+
+    let orderId = getQueryParam('orderId') || getQueryParam('id');
+    if (!orderId) {
+      try {
+        orderId = sessionStorage.getItem('areza-demo-last-order-id') || '';
+      } catch {
+        orderId = '';
+      }
+    }
+    const confirm = document.querySelector('#order-confirm');
+    const hint = document.querySelector('#admin-hint');
+    if (orderId && confirm) {
+      confirm.hidden = false;
+      confirm.innerHTML = `Order reference: <code>${escapeHtml(orderId)}</code>`;
+      if (hint) {
+        hint.hidden = false;
+        const adminLink = hint.querySelector('a');
+        if (adminLink) adminLink.href = `/admin?orderId=${encodeURIComponent(orderId)}`;
+      }
+    }
   </script>
 </body>
 </html>

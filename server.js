@@ -71,9 +71,18 @@ const CLEAN_PAGE_ROUTES = {
   '/catalog': 'catalog.html',
   '/cart': 'cart.html',
   '/checkout': 'checkout.html',
-  '/orders': 'orders.html',
   '/product': 'product.html',
 };
+
+function redirectOrdersToAdmin(req, res) {
+  const id = req.query.id || req.query.orderId;
+  if (id) {
+    return res.redirect(302, `/admin?orderId=${encodeURIComponent(String(id))}`);
+  }
+  return res.redirect(302, '/admin?tab=orders');
+}
+
+app.get(['/orders', '/orders.html'], redirectOrdersToAdmin);
 
 Object.entries(CLEAN_PAGE_ROUTES).forEach(([route, file]) => {
   app.get(route, (_req, res) => {

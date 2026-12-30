@@ -6,16 +6,13 @@ import {
   getQueryParam,
   hasPartnerPrice,
   isOutOfStock,
-  packagingLabel,
-  PRICE_ON_REQUEST,
-  productHref,
   renderAlert,
   skeletonProductGrid,
   sortProducts,
-  stockBadge,
-  displayUnitPrice,
 } from './utils.js';
+import { renderProductCard } from './product-cards.js';
 import { addToCart } from './cart.js';
+import { initImageFadeIn, renderBreadcrumbs, setButtonLoading } from './ui.js';
 
 const grid = document.querySelector('#product-grid');
 const alerts = document.querySelector('#alerts');
@@ -46,45 +43,13 @@ async function loadCategoryFilter() {
   }
 }
 
-function variantSummary(product) {
-  const variants = product.variants || [];
-  if (!variants.length) {
-    const pack = packagingLabel(product.packaging);
-    return pack || '';
-  }
-  const labels = variants
-    .map((v) => packagingLabel(v.packaging) || v.name)
-    .filter(Boolean)
-    .slice(0, 2);
-  const suffix = variants.length > labels.length ? ` +${variants.length - labels.length} more` : '';
-  return labels.length ? `${labels.join(' · ')}${suffix}` : `${variants.length} option(s)`;
-}
-
-function productCard(product) {
-  const img = product.images?.[0] || '';
-  const href = productHref(product);
-  const outOfStock = isOutOfStock(product.availability);
-  const priceHtml = hasPartnerPrice(product)
-    ? `<div class="price">${displayUnitPrice(product)}</div>`
-    : `<p class="meta price-on-request">${PRICE_ON_REQUEST}</p>`;
-
-  return `
-    <article class="card">
-      <a href="${href}" class="card-media-link">
-        ${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy" class="card-img" onerror="this.classList.add('img-fallback')">` : '<div class="img-placeholder" aria-hidden="true"></div>'}
-      </a>
-      <div class="card-body">
-        <h3><a href="${href}">${escapeHtml(product.name)}</a></h3>
-        <p class="meta">${escapeHtml(variantSummary(product))}</p>
-        <div>${stockBadge(product.availability)}</div>
-        <div class="price-row">${priceHtml}</div>
-        <div class="card-actions">
-          <a class="btn btn-small secondary" href="${href}">Details</a>
-          <button type="button" class="btn btn-small" data-add="${escapeHtml(product.slug || product.id)}" ${outOfStock ? 'disabled title="Out of stock"' : ''}>Quick add</button>
-        </div>
-      </div>
-    </article>
-  `;
+function mountBreadcrumbs() {
+  const intro = document.querySelector('.page-intro');
+  if (!intro || intro.querySelector('.breadcrumb')) return;
+  const cat = getQueryParam('category');
+  const crumbs = [{ label: 'Home', href: '/' }, { label: 'Shop', href: '/shop' }];
+  if (cat) crumbs.push({ label: cat });
+  intro.insertAdjacentHTML('afterbegin', renderBreadcrumbs(crumbs));
 }
 
 function renderPagination(pg, loadMore = false) {
@@ -142,11 +107,12 @@ async function loadPage(page = 1, { append = false } = {}) {
     if (!products.length && !append) {
       grid.innerHTML = '<div class="empty-state">No products matched your filters. <button type="button" class="secondary" id="clear-filters">Clear filters</button></div>';
     } else if (append) {
-      grid.insertAdjacentHTML('beforeend', products.map((p) => productCard(p)).join(''));
+      grid.insertAdjacentHTML('beforeend', products.map((p) => renderProductCard(p, { quickAdd: true })).join(''));
     } else {
-      grid.innerHTML = products.map((p) => productCard(p)).join('');
+      grid.innerHTML = products.map((p) => renderProductCard(p, { quickAdd: true })).join('');
     }
 
+    initImageFadeIn(grid);
     lastPagination = data.pagination || {};
     renderPagination(lastPagination, true);
 
@@ -170,13 +136,14 @@ grid?.addEventListener('click', async (event) => {
   if (target.dataset.add) {
     const btn = target;
     if (btn.disabled) return;
-    btn.disabled = true;
+    setButtonLoading(btn, true, 'Adding…');
     try {
       const detail = await demoApi(`/api/catalog/products/${encodeURIComponent(target.dataset.add)}`);
       const product = detail.product;
       const sellable = product.variants?.length === 1 ? product.variants[0] : product;
       if (isOutOfStock(sellable.availability || product.availability)) {
         renderAlert(alerts, { title: 'Out of stock', body: 'This item is not available to order right now.', hints: [] });
+        setButtonLoading(btn, false);
         btn.disabled = true;
         return;
       }
@@ -186,14 +153,15 @@ grid?.addEventListener('click', async (event) => {
           body: 'This item does not have a listed price yet. Contact us to order.',
           hints: [],
         });
-        btn.disabled = false;
+        setButtonLoading(btn, false);
         return;
       }
       await addToCart(sellable, 1);
+      setButtonLoading(btn, false);
       btn.textContent = 'Added';
       setTimeout(() => { btn.textContent = 'Quick add'; btn.disabled = isOutOfStock(product.availability); }, 1200);
     } catch (err) {
-      btn.disabled = false;
+      setButtonLoading(btn, false);
       renderAlert(alerts, err.details || { title: 'Could not add', body: err.message, hints: [] });
     }
   }
@@ -203,13 +171,21 @@ paginationEl?.addEventListener('click', (event) => {
   const target = event.target;
   if (!(target instanceof HTMLElement) || !target.dataset.page) return;
   const page = Number(target.dataset.page);
-  if (target.id === 'load-more') loadPage(page, { append: true });
-  else loadPage(page);
+  if (target instanceof HTMLButtonElement && target.id === 'load-more') {
+    setButtonLoading(target, true, 'Loading…');
+    loadPage(page, { append: true }).finally(() => setButtonLoading(target, false));
+    return;
+  }
+  loadPage(page);
 });
 
 document.querySelector('#search-form')?.addEventListener('submit', (event) => {
   event.preventDefault();
-  loadPage(1);
+  const submitBtn = event.target.querySelector('button[type="submit"]');
+  if (submitBtn instanceof HTMLButtonElement) setButtonLoading(submitBtn, true, 'Searching…');
+  loadPage(1).finally(() => {
+    if (submitBtn instanceof HTMLButtonElement) setButtonLoading(submitBtn, false);
+  });
 });
 
 categorySelect?.addEventListener('change', () => loadPage(1));
@@ -223,6 +199,7 @@ if (initialSearch && searchInput) searchInput.value = initialSearch;
 initLayout({ pageTitle: 'Shop' }).then(async () => {
   const note = document.querySelector('#catalog-note');
   if (note) note.textContent = 'Browse our catalog with live pricing and availability.';
+  mountBreadcrumbs();
   await loadCategoryFilter();
   loadPage(Number(getQueryParam('page')) || 1);
 });

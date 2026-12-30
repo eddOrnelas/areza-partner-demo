@@ -1,52 +1,27 @@
 import { demoApi, loadDemoConfig } from './api.js';
 import { initLayout } from './layout.js';
+import { initImageFadeIn } from './ui.js';
+import { renderProductCard } from './product-cards.js';
 import {
   escapeHtml,
   formatProductCount,
   hasPartnerPrice,
-  packagingLabel,
-  PRICE_ON_REQUEST,
-  productHref,
+  isOutOfStock,
   renderAlert,
   skeletonProductGrid,
-  stockBadge,
-  displayUnitPrice,
 } from './utils.js';
 
 const featuredGrid = document.querySelector('#featured-grid');
+const bestGrid = document.querySelector('#best-grid');
 const categoryTiles = document.querySelector('#category-tiles');
 const alerts = document.querySelector('#alerts');
-
-function productCard(product) {
-  const img = product.images?.[0] || '';
-  const href = productHref(product);
-  const pack = packagingLabel(product.packaging || product.variants?.[0]?.packaging);
-  const priceHtml = hasPartnerPrice(product)
-    ? `<div class="price">${displayUnitPrice(product)}</div>`
-    : `<p class="meta">${PRICE_ON_REQUEST}</p>`;
-
-  return `
-    <article class="card">
-      <a href="${href}" class="card-media-link">
-        ${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy" class="card-img" onerror="this.classList.add('img-fallback')">` : '<div class="img-placeholder" aria-hidden="true"></div>'}
-      </a>
-      <div class="card-body">
-        <h3><a href="${href}">${escapeHtml(product.name)}</a></h3>
-        ${pack ? `<p class="meta">${escapeHtml(pack)}</p>` : ''}
-        <div>${stockBadge(product.availability)}</div>
-        <div class="price-row">
-          ${priceHtml}
-          <a class="btn btn-small" href="${href}">View product</a>
-        </div>
-      </div>
-    </article>
-  `;
-}
+const heroCollage = document.querySelector('#hero-collage');
 
 function categoryTile(slug, name, count) {
   const countLabel = count ? formatProductCount(count) : 'Browse';
   return `
     <a class="category-tile" href="/shop?category=${encodeURIComponent(slug)}">
+      <span class="category-tile-icon" aria-hidden="true">▸</span>
       <span class="category-tile-name">${escapeHtml(name)}</span>
       <span class="meta">${countLabel}</span>
     </a>
@@ -69,8 +44,15 @@ function collectCategories(products) {
   return map;
 }
 
+function bestSellers(products) {
+  return (products || [])
+    .filter((p) => hasPartnerPrice(p) && !isOutOfStock(p.availability))
+    .slice(0, 4);
+}
+
 async function loadHome() {
   featuredGrid.innerHTML = skeletonProductGrid(4);
+  if (bestGrid) bestGrid.innerHTML = skeletonProductGrid(4);
   categoryTiles.innerHTML = '<div class="skeleton skeleton-line w60"></div>';
 
   try {
@@ -93,6 +75,23 @@ async function loadHome() {
     const data = await demoApi('/api/catalog/products?page=1&limit=48');
     const products = data.products || [];
 
+    if (heroCollage) {
+      const imgs = (products || [])
+        .map((p) => p.images?.[0])
+        .filter(Boolean)
+        .slice(0, 4);
+      heroCollage.classList.remove('skeleton');
+      if (!imgs.length) {
+        heroCollage.classList.add('placeholder');
+        heroCollage.innerHTML = '';
+      } else {
+        heroCollage.classList.remove('placeholder');
+        heroCollage.innerHTML = imgs
+          .map((src, i) => `<img src="${escapeHtml(src)}" alt="" loading="${i === 0 ? 'eager' : 'lazy'}" class="hero-collage-img">`)
+          .join('');
+      }
+    }
+
     if (categories.length) {
       const counts = collectCategories(products);
       categoryTiles.innerHTML = categories
@@ -114,10 +113,20 @@ async function loadHome() {
 
     const featured = products.slice(0, 8);
     featuredGrid.innerHTML = featured.length
-      ? featured.map((p) => productCard(p)).join('')
+      ? featured.map((p) => renderProductCard(p, { showTrust: true })).join('')
       : '<div class="empty-state">No products to show yet. Please check back soon.</div>';
+
+    const best = bestSellers(products);
+    if (bestGrid) {
+      bestGrid.innerHTML = best.length
+        ? best.map((p) => renderProductCard(p, { showTrust: true })).join('')
+        : '<p class="meta">Best sellers appear when priced in-stock items are available.</p>';
+    }
+
+    initImageFadeIn(document);
   } catch (err) {
     featuredGrid.innerHTML = '';
+    if (bestGrid) bestGrid.innerHTML = '';
     categoryTiles.innerHTML = '';
     renderAlert(alerts, err.details || { title: 'Could not load storefront', body: err.message, hints: [] }, {
       onRetry: loadHome,

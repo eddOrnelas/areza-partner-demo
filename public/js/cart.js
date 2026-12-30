@@ -13,10 +13,13 @@ export function readCart() {
   }
 }
 
-/** @param {CartLine[]} lines */
-export function writeCart(lines) {
+/**
+ * @param {CartLine[]} lines
+ * @param {{ toast?: string, variant?: string }} [meta]
+ */
+export function writeCart(lines, meta) {
   localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(lines));
-  window.dispatchEvent(new Event('cart-updated'));
+  window.dispatchEvent(new CustomEvent('cart-updated', { detail: meta || null }));
 }
 
 export function cartCount() {
@@ -60,7 +63,7 @@ export async function addToCart(product, qty = 1) {
       currency,
     });
   }
-  writeCart(lines);
+  writeCart(lines, { toast: `${product.name} added to cart`, variant: 'success' });
 }
 
 export function setLineQty(slugOrId, qty) {
@@ -71,7 +74,11 @@ export function setLineQty(slugOrId, qty) {
 }
 
 export function removeLine(slugOrId) {
-  writeCart(readCart().filter((line) => line.slugOrId !== slugOrId));
+  const line = readCart().find((l) => l.slugOrId === slugOrId);
+  writeCart(readCart().filter((l) => l.slugOrId !== slugOrId), {
+    toast: line ? `${line.name} removed` : 'Item removed',
+    variant: 'info',
+  });
 }
 
 export function clearCart() {

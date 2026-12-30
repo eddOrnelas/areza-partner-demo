@@ -8,6 +8,7 @@ import {
   PRICE_ON_REQUEST,
   renderAlert,
 } from './utils.js';
+import { setButtonLoading } from './ui.js';
 import { readCart, cartTotals, writeCart } from './cart.js';
 
 const form = document.querySelector('#checkout-form');
@@ -127,7 +128,7 @@ form?.addEventListener('submit', async (event) => {
 
   const idempotencyKey = `demo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const submitBtn = document.querySelector('#submit-order');
-  if (submitBtn) submitBtn.disabled = true;
+  setButtonLoading(submitBtn, true, 'Placing order…');
 
   try {
     const store = await loadStoreConfig();
@@ -149,6 +150,13 @@ form?.addEventListener('submit', async (event) => {
 
     const checkoutUrl = result.order?.checkoutUrl;
     if (checkoutUrl) {
+      if (result.order?.id) {
+        try {
+          sessionStorage.setItem('areza-demo-last-order-id', result.order.id);
+        } catch {
+          /* ignore */
+        }
+      }
       writeCart([]);
       window.location.href = checkoutUrl;
       return;
@@ -161,6 +169,7 @@ form?.addEventListener('submit', async (event) => {
   } catch (err) {
     renderAlert(alerts, err.details || { title: 'Checkout failed', body: err.message, hints: [] });
   } finally {
+    setButtonLoading(submitBtn, false);
     buildSummary();
   }
 });

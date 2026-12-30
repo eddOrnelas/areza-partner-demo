@@ -1,10 +1,17 @@
 import { apiErrorMessage } from './utils.js';
+import { beginFetch, endFetch } from './ui.js';
 
 let configCache = null;
 
 export async function loadDemoConfig() {
   if (configCache) return configCache;
-  const res = await fetch('/api/config');
+  beginFetch();
+  let res;
+  try {
+    res = await fetch('/api/config');
+  } finally {
+    endFetch();
+  }
   const body = await res.json();
   configCache = { ...body, ok: res.ok };
   return configCache;
@@ -15,10 +22,18 @@ export async function loadDemoConfig() {
  * @param {RequestInit} [init]
  */
 export async function demoApi(path, init = {}) {
-  const response = await fetch(path, {
-    headers: { Accept: 'application/json', ...(init.headers || {}) },
-    ...init,
-  });
+  beginFetch();
+  let response;
+  try {
+    response = await fetch(path, {
+      headers: { Accept: 'application/json', ...(init.headers || {}) },
+      ...init,
+    });
+  } catch (err) {
+    endFetch();
+    throw err;
+  }
+  endFetch();
   let body = null;
   try {
     body = await response.json();

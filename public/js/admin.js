@@ -1,4 +1,5 @@
-import { escapeHtml, formatMoney, renderAlert } from './utils.js';
+import { escapeHtml, formatMoney, getQueryParam, renderAlert } from './utils.js';
+import { beginFetch, endFetch, setButtonLoading } from './ui.js';
 
 const root = document.querySelector('#admin-root');
 const alerts = document.querySelector('#alerts');
@@ -6,19 +7,35 @@ const alerts = document.querySelector('#alerts');
 let ordersCache = [];
 
 async function api(path, options = {}) {
-  const res = await fetch(path, {
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data.error || res.statusText);
-    err.status = res.status;
-    err.details = data;
-    throw err;
+  beginFetch();
+  try {
+    const res = await fetch(path, {
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+      ...options,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || res.statusText);
+      err.status = res.status;
+      err.details = data;
+      throw err;
+    }
+    return data;
+  } finally {
+    endFetch();
   }
-  return data;
+}
+
+function adminSkeleton() {
+  root.innerHTML = `
+    <div class="admin-skeleton">
+      <div class="skeleton skeleton-line w60"></div>
+      <div class="skeleton skeleton-line w40"></div>
+      <div class="admin-stats">
+        ${[1, 2, 3].map(() => '<div class="stat-card skeleton-card"><div class="skeleton skeleton-line w40"></div><div class="skeleton skeleton-line w60"></div></div>').join('')}
+      </div>
+    </div>`;
 }
 
 function renderDisabled() {
@@ -43,7 +60,7 @@ function renderLogin() {
           <input type="password" name="password" autocomplete="current-password" required>
         </label>
         <div class="form-actions">
-          <button type="submit">Sign in</button>
+          <button type="submit" id="admin-login-btn">Sign in</button>
         </div>
       </form>
     </div>`;
@@ -53,6 +70,8 @@ function renderLogin() {
     const fd = new FormData(e.target);
     const username = fd.get('username');
     const password = fd.get('password');
+    const btn = document.querySelector('#admin-login-btn');
+    setButtonLoading(btn, true, 'Signing in…');
     try {
       await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ username, password }) });
       await loadDashboard();
@@ -64,6 +83,8 @@ function renderLogin() {
           ? ['Check DEMO_ADMIN_USER (default admin) and DEMO_ADMIN_PASSWORD in your .env file.']
           : [],
       });
+    } finally {
+      setButtonLoading(btn, false);
     }
   });
 }
@@ -79,6 +100,29 @@ function catalogTestHtml(test) {
     <p><span class="badge ${ok ? 'in-stock' : 'out-stock'}">${ok ? 'OK' : 'Failed'}</span>
       HTTP ${escapeHtml(String(test.httpStatus))} · ${escapeHtml(String(test.latencyMs))} ms</p>
     ${test.message ? `<p class="meta">${escapeHtml(test.message)}</p>` : ''}`;
+}
+
+function orderTimeline(order) {
+  const steps = [
+    { key: 'placed', label: 'Order placed', done: Boolean(order.createdAt), at: order.createdAt },
+    { key: 'payment', label: 'Payment', done: order.paymentStatus === 'paid', at: order.paidAt, detail: order.paymentStatus },
+    { key: 'fulfillment', label: 'Fulfillment', done: order.shipmentStatus && order.shipmentStatus !== 'pending', at: null, detail: order.shipmentStatus },
+    { key: 'shipped', label: 'Shipped', done: Boolean(order.trackingNumber), at: null, detail: order.trackingNumber ? `Tracking ${order.trackingNumber}` : '' },
+  ];
+  return `
+    <ol class="timeline">
+      ${steps.map((step) => `
+        <li class="timeline-step ${step.done ? 'done' : ''}">
+          <span class="timeline-dot" aria-hidden="true"></span>
+          <div>
+            <strong>${escapeHtml(step.label)}</strong>
+            ${step.detail ? `<div class="meta">${escapeHtml(step.detail)}</div>` : ''}
+            ${step.at ? `<div class="meta">${new Date(step.at).toLocaleString()}</div>` : ''}
+          </div>
+        </li>
+      `).join('')}
+    </ol>
+  `;
 }
 
 function ordersTable(orders, statusFilter) {
@@ -101,28 +145,66 @@ function ordersTable(orders, statusFilter) {
             <td>${order.createdAt ? new Date(order.createdAt).toLocaleString() : '—'}</td>
             <td>${formatMoney(order.subtotal, order.currency)}</td>
             <td>${escapeHtml(order.paymentStatus)} / ${escapeHtml(order.orderStatus)}</td>
-            <td><a href="/orders.html?id=${encodeURIComponent(order.id)}">Detail</a></td>
+            <td><a href="/admin?orderId=${encodeURIComponent(order.id)}">Detail</a></td>
           </tr>
         `).join('')}
       </tbody>
     </table>`;
 }
 
+async function loadOrderDetail(orderId) {
+  const panel = document.querySelector('#admin-order-detail');
+  if (!panel) return;
+  panel.innerHTML = '<div class="skeleton skeleton-line w80"></div>';
+  try {
+    const data = await api(`/api/orders/${encodeURIComponent(orderId)}`);
+    const order = data.order;
+    panel.innerHTML = `
+      <div class="admin-order-detail-card">
+        <div class="section-head">
+          <h3>Order <code>${escapeHtml(order.id)}</code></h3>
+          <a href="/admin?tab=orders" class="meta">Clear detail</a>
+        </div>
+        <p>
+          <span class="badge ${order.paymentStatus === 'paid' ? 'in-stock' : 'unknown'}">${escapeHtml(order.paymentStatus)}</span>
+          <span class="badge unknown">${escapeHtml(order.orderStatus)}</span>
+        </p>
+        ${orderTimeline(order)}
+        <dl class="pricing-breakdown">
+          <dt>Subtotal</dt><dd>${formatMoney(order.subtotal, order.currency)}</dd>
+          <dt>Customer</dt>
+          <dd>${escapeHtml(order.customer?.firstName || '')} ${escapeHtml(order.customer?.lastName || '')} · ${escapeHtml(order.customer?.email || '')}</dd>
+        </dl>
+      </div>`;
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (err) {
+    panel.innerHTML = `<p class="alert error">${escapeHtml(err.message)}</p>`;
+  }
+}
+
 function renderDashboard(data) {
   const { connection, catalog, orders, links, scopes, store } = data;
   ordersCache = orders.items || [];
+  const tab = getQueryParam('tab') || (getQueryParam('orderId') ? 'orders' : 'overview');
 
   root.innerHTML = `
     <div class="admin-header-row">
       <h1>Demo admin</h1>
-      <button type="button" class="secondary" id="admin-logout">Sign out</button>
+      <div class="row-actions">
+        <button type="button" class="secondary" id="admin-refresh">Refresh</button>
+        <button type="button" class="secondary" id="admin-logout">Sign out</button>
+      </div>
     </div>
+    <nav class="admin-tabs" aria-label="Admin sections">
+      <a href="/admin" class="admin-tab ${tab === 'overview' ? 'active' : ''}">Overview</a>
+      <a href="/admin?tab=orders" class="admin-tab admin-tab-orders ${tab === 'orders' ? 'active' : ''}">Orders</a>
+    </nav>
     <div class="admin-stats">
       <div class="stat-card">
         <span class="stat-value">${escapeHtml(String(catalog.total ?? '—'))}</span>
         <span class="stat-label">Catalog products</span>
       </div>
-      <div class="stat-card">
+      <div class="stat-card stat-card-orders">
         <span class="stat-value">${escapeHtml(String(orders.totalCount ?? orders.items?.length ?? '—'))}</span>
         <span class="stat-label">Orders (recent page)</span>
       </div>
@@ -131,6 +213,23 @@ function renderDashboard(data) {
         <span class="stat-label">Paid revenue (recent)</span>
       </div>
     </div>
+    <section id="admin-orders-panel" class="admin-card admin-card-wide admin-orders-prominent ${tab === 'orders' ? 'tab-active' : ''}">
+      <div class="section-head">
+        <h2>Orders &amp; lookup</h2>
+        <select id="order-status-filter" aria-label="Filter by status">
+          <option value="all">All statuses</option>
+          <option value="paid">Payment: paid</option>
+          <option value="pending">Payment: pending</option>
+          <option value="processing">Fulfillment: processing</option>
+        </select>
+      </div>
+      <form id="admin-order-lookup" class="toolbar lookup-toolbar">
+        <input type="search" name="orderId" id="admin-order-lookup-input" placeholder="Look up order by ID" aria-label="Order ID" value="${escapeHtml(getQueryParam('orderId') || '')}">
+        <button type="submit" id="admin-lookup-btn">Look up</button>
+      </form>
+      <div id="admin-order-detail" aria-live="polite"></div>
+      <div id="admin-orders-table">${ordersTable(ordersCache, 'all')}</div>
+    </section>
     <div class="admin-grid">
       <section class="admin-card">
         <h2>API connection</h2>
@@ -147,18 +246,6 @@ function renderDashboard(data) {
         <p>Status: <span class="badge ${catalog.syncStatus === 'live' ? 'in-stock' : 'unknown'}">${escapeHtml(catalog.syncStatus || 'unknown')}</span></p>
         <p class="meta">Last checked ${catalog.lastCheckedAt ? new Date(catalog.lastCheckedAt).toLocaleString() : '—'}</p>
         ${catalog.sample?.length ? `<ul class="sample-list">${catalog.sample.map((p) => `<li>${escapeHtml(p.name)} <span class="meta">(${escapeHtml(p.slug || p.id || '')}) ${p.inStock ? 'in stock' : 'check stock'}</span></li>`).join('')}</ul>` : '<p class="meta">No sample products.</p>'}
-      </section>
-      <section class="admin-card admin-card-wide">
-        <div class="section-head">
-          <h2>Orders</h2>
-          <select id="order-status-filter" aria-label="Filter by status">
-            <option value="all">All statuses</option>
-            <option value="paid">Payment: paid</option>
-            <option value="pending">Payment: pending</option>
-            <option value="processing">Fulfillment: processing</option>
-          </select>
-        </div>
-        <div id="admin-orders-table">${ordersTable(ordersCache, 'all')}</div>
       </section>
       <section class="admin-card">
         <h2>Store settings</h2>
@@ -192,14 +279,45 @@ function renderDashboard(data) {
     renderLogin();
   });
 
+  document.querySelector('#admin-refresh')?.addEventListener('click', async () => {
+    const btn = document.querySelector('#admin-refresh');
+    setButtonLoading(btn, true, 'Refreshing…');
+    try {
+      await loadDashboard();
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  });
+
   document.querySelector('#order-status-filter')?.addEventListener('change', (e) => {
     const filter = e.target.value;
     document.querySelector('#admin-orders-table').innerHTML = ordersTable(ordersCache, filter);
   });
+
+  document.querySelector('#admin-order-lookup')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = String(new FormData(e.target).get('orderId') || '').trim();
+    if (!id) return;
+    const btn = document.querySelector('#admin-lookup-btn');
+    setButtonLoading(btn, true, 'Looking up…');
+    try {
+      window.history.replaceState(null, '', `/admin?tab=orders&orderId=${encodeURIComponent(id)}`);
+      await loadOrderDetail(id);
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  });
+
+  const orderId = getQueryParam('orderId');
+  if (orderId) loadOrderDetail(orderId);
+  if (tab === 'orders') {
+    document.querySelector('#admin-orders-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 async function loadDashboard() {
   alerts.innerHTML = '';
+  adminSkeleton();
   try {
     const data = await api('/api/admin/dashboard');
     renderDashboard(data);

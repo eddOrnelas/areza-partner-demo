@@ -10,23 +10,20 @@
   <header class="site-header">
     <div class="header-inner">
       <a class="brand" href="/" data-store-name>Partner Store</a>
-      <nav class="nav" aria-label="Primary">
-        <a href="/" data-nav="/">Home</a>
-        <a href="/shop" data-nav="/shop">Shop</a>
-        <a href="/cart" data-nav="/cart">Cart (<span data-cart-count>0</span>)</a>
-        <a href="/orders" data-nav="/orders">Orders</a>
-      </nav>
     </div>
   </header>
   <main>
-    <section class="hero hero-home">
-      <p class="eyebrow">Partner storefront</p>
-      <h1 data-store-name>Partner Store</h1>
-      <p class="hero-lead" data-store-tagline>Curated catalog · Areza fulfills and ships</p>
-      <div class="hero-cta">
-        <a class="btn" href="/shop">Browse catalog</a>
-        <a class="btn secondary" href="/orders">Track an order</a>
+    <section class="hero hero-home hero-split">
+      <div class="hero-copy">
+        <p class="eyebrow">Partner storefront</p>
+        <h1 data-store-name>Partner Store</h1>
+        <p class="hero-lead" data-store-tagline>Curated catalog · Areza fulfills and ships</p>
+        <div class="hero-cta">
+          <a class="btn" href="/shop">Browse catalog</a>
+          <a class="btn secondary" href="/shop?sort=name">New arrivals</a>
+        </div>
       </div>
+      <div id="hero-collage" class="hero-collage skeleton" aria-hidden="true"></div>
     </section>
     <section class="trust-band" aria-label="Fulfillment">
       <div class="trust-item">
@@ -44,6 +41,13 @@
         </div>
       </div>
       <div class="trust-item">
+        <span class="trust-icon" aria-hidden="true">↩</span>
+        <div>
+          <strong>Returns</strong>
+          <p class="meta">Return eligible items per your partner agreement.</p>
+        </div>
+      </div>
+      <div class="trust-item">
         <span class="trust-icon" aria-hidden="true">📦</span>
         <div>
           <strong>Live catalog</strong>
@@ -51,6 +55,11 @@
         </div>
       </div>
     </section>
+    <div class="trust-strip" aria-label="Checkout trust">
+      <span>🔒 Secure payment</span>
+      <span>🚚 Fast fulfillment</span>
+      <span>✓ Partner-backed inventory</span>
+    </div>
     <div id="alerts"></div>
     <section class="section-block">
       <div class="section-head">
@@ -66,21 +75,16 @@
       </div>
       <div id="featured-grid" class="product-grid"></div>
     </section>
+    <section class="section-block">
+      <div class="section-head">
+        <h2>Best sellers</h2>
+        <a href="/shop">See catalog</a>
+      </div>
+      <p class="meta section-sub">In-stock items with live partner pricing — ready for checkout.</p>
+      <div id="best-grid" class="product-grid"></div>
+    </section>
   </main>
-  <footer class="site-footer">
-    <div class="footer-grid">
-      <div>
-        <strong data-store-name>Partner Store</strong>
-        <p class="meta" data-store-tagline></p>
-        <p class="meta" data-footer-trust></p>
-      </div>
-      <div class="footer-links">
-        <a href="/shop">Shop</a>
-        <a href="/orders">Orders</a>
-      </div>
-    </div>
-    <p class="footer-legal">Example partner storefront · MIT license</p>
-  </footer>
+  <footer class="site-footer"></footer>
   <script type="module" src="/js/home.js"></script>
 </body>
 </html>
