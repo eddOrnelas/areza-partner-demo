@@ -54,6 +54,39 @@ function scrubCustomerOrdersNav() {
   document.querySelectorAll('.nav a[href="/orders"], .nav a[href="/orders.html"]').forEach((a) => a.remove());
 }
 
+/** @param {HTMLElement} header */
+function bindHeaderSearch(header) {
+  if (header.dataset.searchBound === '1') return;
+  header.dataset.searchBound = '1';
+  const params = new URLSearchParams(window.location.search);
+  const headerSearch = header.querySelector('.header-search input');
+  if (headerSearch && params.get('search')) headerSearch.value = params.get('search');
+  header.querySelector('#header-search-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const q = headerSearch?.value?.trim() || '';
+    const btn = header.querySelector('#header-search-btn');
+    if (btn instanceof HTMLButtonElement) {
+      btn.disabled = true;
+      btn.classList.add('is-loading');
+    }
+    window.location.href = q ? `/shop?search=${encodeURIComponent(q)}` : '/shop';
+  });
+}
+
+function bindNewsletterForm() {
+  const form = document.querySelector('#newsletter-form');
+  if (!form || form.dataset.bound === '1') return;
+  form.dataset.bound = '1';
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type="submit"]');
+    if (btn instanceof HTMLButtonElement) btn.disabled = true;
+    showToast('Thanks — newsletter is demo-only.', 'info');
+    e.target.reset();
+    if (btn instanceof HTMLButtonElement) btn.disabled = false;
+  });
+}
+
 function mountStoreChrome(storeName, tagline) {
   if (document.body.dataset.storeChrome === '1') return;
   document.body.dataset.storeChrome = '1';
@@ -71,7 +104,8 @@ function mountStoreChrome(storeName, tagline) {
 
   const header = document.querySelector('.site-header');
   if (header) {
-    header.innerHTML = `
+    if (!header.querySelector('.header-stack')) {
+      header.innerHTML = `
     <div class="header-stack">
       <div class="header-inner header-main">
         <a class="brand" href="/" data-store-name>${escapeHtml(storeName)}</a>
@@ -89,21 +123,8 @@ function mountStoreChrome(storeName, tagline) {
         </nav>
       </div>
     </div>`;
-
-    const params = new URLSearchParams(window.location.search);
-    const headerSearch = header.querySelector('.header-search input');
-    if (headerSearch && params.get('search')) headerSearch.value = params.get('search');
-
-    header.querySelector('#header-search-form')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const q = headerSearch?.value?.trim() || '';
-      const btn = header.querySelector('#header-search-btn');
-      if (btn instanceof HTMLButtonElement) {
-        btn.disabled = true;
-        btn.classList.add('is-loading');
-      }
-      window.location.href = q ? `/shop?search=${encodeURIComponent(q)}` : '/shop';
-    });
+    }
+    bindHeaderSearch(header);
   }
 
   let footer = document.querySelector('.site-footer');
@@ -114,16 +135,10 @@ function mountStoreChrome(storeName, tagline) {
     if (main?.parentNode) main.after(footer);
     else document.body.appendChild(footer);
   }
-  footer.innerHTML = renderSiteFooterInner();
-
-  document.querySelector('#newsletter-form')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const btn = e.target.querySelector('button[type="submit"]');
-    if (btn instanceof HTMLButtonElement) btn.disabled = true;
-    showToast('Thanks — newsletter is demo-only.', 'info');
-    e.target.reset();
-    if (btn instanceof HTMLButtonElement) btn.disabled = false;
-  });
+  if (!footer.querySelector('.footer-columns')) {
+    footer.innerHTML = renderSiteFooterInner();
+  }
+  bindNewsletterForm();
 
   ensureCartDrawer();
   window.addEventListener('cart-updated', (e) => {

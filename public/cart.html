@@ -7,15 +7,27 @@
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
+  <div class="promo-bar">
+    <p>Free shipping on qualifying orders · Fulfilled by Areza</p>
+    <a href="/shop" class="promo-link">Shop now</a>
+  </div>
   <header class="site-header">
-    <div class="header-inner">
-      <a class="brand" href="/" data-store-name>Partner Store</a>
-      <nav class="nav" aria-label="Primary">
-        <a href="/" data-nav="/">Home</a>
-        <a href="/shop" data-nav="/shop">Shop</a>
-        <a href="/cart" data-nav="/cart">Cart (<span data-cart-count>0</span>)</a>
-        <a href="/orders" data-nav="/orders">Orders</a>
-      </nav>
+    <div class="header-stack">
+      <div class="header-inner header-main">
+        <a class="brand" href="/" data-store-name>Partner Store</a>
+        <form class="header-search" id="header-search-form" role="search" action="/shop" method="get">
+          <input type="search" name="search" placeholder="Search products…" aria-label="Search products">
+          <button type="submit" class="btn btn-small" id="header-search-btn">Search</button>
+        </form>
+        <nav class="nav nav-actions" aria-label="Primary">
+          <a href="/" data-nav="/">Home</a>
+          <a href="/shop" data-nav="/shop">Shop</a>
+          <button type="button" class="cart-drawer-toggle" id="cart-drawer-toggle" aria-label="Open cart preview" aria-expanded="false">
+            Cart (<span data-cart-count>0</span>)
+          </button>
+          <a href="/cart" data-nav="/cart" class="nav-cart-link">Cart page</a>
+        </nav>
+      </div>
     </div>
   </header>
   <main>
@@ -25,6 +37,40 @@
     <div id="cart-lines"></div>
     <div id="cart-totals"></div>
   </main>
+  <footer class="site-footer">
+    <div class="footer-columns">
+      <div class="footer-col">
+        <strong data-store-name>Partner Store</strong>
+        <p class="meta" data-store-tagline></p>
+        <p class="meta" data-footer-trust></p>
+      </div>
+      <div class="footer-col">
+        <strong>Shop</strong>
+        <a href="/shop">All products</a>
+        <a href="/cart">Your cart</a>
+      </div>
+      <div class="footer-col">
+        <strong>Support</strong>
+        <span class="meta">Returns accepted per partner policy</span>
+        <span class="meta">Shipping calculated at checkout</span>
+        <a href="/admin" data-no-progress>Store admin (orders)</a>
+      </div>
+      <div class="footer-col footer-newsletter">
+        <strong>Newsletter</strong>
+        <p class="meta">Product updates — demo only, no mail sent.</p>
+        <form class="newsletter-form" id="newsletter-form">
+          <input type="email" name="email" placeholder="you@example.com" aria-label="Email" required>
+          <button type="submit" class="btn btn-small">Subscribe</button>
+        </form>
+      </div>
+    </div>
+    <div class="trust-strip footer-trust-strip" aria-label="Store guarantees">
+      <span>Secure Stripe checkout</span>
+      <span>Areza fulfillment</span>
+      <span>Easy returns</span>
+    </div>
+    <p class="footer-legal">Partner storefront demo · MIT license · <a href="https://developers.arezaportal.com" target="_blank" rel="noopener">Developer docs</a></p>
+  </footer>
   <script type="module" src="/js/cart-page.js"></script>
 </body>
 </html>
