@@ -1,6 +1,6 @@
 # Areza Partner Demo Storefront
 
-Public, study-friendly example of an e-commerce storefront that uses **only** the [Areza Partner API](https://arezaportal.com/api/partner/v1/openapi.json). Third-party developers can clone this repo to learn how catalog, pricing, inventory, orders, and Stripe Checkout fit together before building their own site or catalog integration.
+Public, study-friendly example of an e-commerce storefront that uses **only** the [Areza Partner API](https://areza-backend-sscgh.ondigitalocean.app/api/partner/v1/openapi.json). Third-party developers can clone this repo to learn how catalog, pricing, inventory, orders, and Stripe Checkout fit together before building their own site or catalog integration.
 
 There is **no build step**: Node.js + Express proxy the Partner API, and the browser is plain HTML, CSS, and ES modules.
 
@@ -54,19 +54,21 @@ npm run dev
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `AREZA_API_BASE_URL` | `https://arezaportal.com` | Public Areza portal origin (the app appends `/api/partner/v1`). |
+| `AREZA_API_BASE_URL` | `https://areza-backend-sscgh.ondigitalocean.app` | Partner API origin (no path suffix; the app appends `/api/partner/v1`). Use the base URL Areza gives you with your key—Areza may offer a branded API subdomain later. |
 | `AREZA_PARTNER_API_KEY` | *(required)* | Server-side partner key. **Never** embed in frontend code or commit to git. |
 | `MARKUP_PERCENT` | `10` | Percent added to `partnerPrice` for customer-facing prices and `unitRetailPrice` on orders. |
 | `PORT` | `3000` | HTTP port for this demo server. |
 
 See `.env.example` for a safe template.
 
+The marketing site at [arezaportal.com](https://arezaportal.com) is not the Partner API host (`/api/partner/v1/*` there returns SPA HTML). Always set `AREZA_API_BASE_URL` to the origin Areza supplies with your key; a branded API subdomain may replace the default backend URL over time.
+
 ## Architecture
 
 ```
 ┌─────────────┐     /api/* JSON      ┌──────────────────┐   X-Areza-Partner-Key   ┌─────────────────────┐
 │  Browser    │ ◄──────────────────► │ Express (demo)   │ ───────────────────────►│ Areza Partner API   │
-│  HTML/JS    │   no secrets           │ server.js        │   HTTPS only            │ arezaportal.com     │
+│  HTML/JS    │   no secrets           │ server.js        │   HTTPS only            │ Partner API host    │
 └─────────────┘                        └──────────────────┘                         └─────────────────────┘
        │                                         │
        │ localStorage cart                       │ dotenv: AREZA_PARTNER_API_KEY
@@ -85,7 +87,7 @@ See `.env.example` for a safe template.
 
 | Demo route | Areza Partner API | Notes |
 |------------|-------------------|--------|
-| *(not proxied)* | `GET /openapi.json` | Fetch from `https://arezaportal.com/api/partner/v1/openapi.json` for schema reference. |
+| *(not proxied)* | `GET /openapi.json` | Fetch from `{AREZA_API_BASE_URL}/api/partner/v1/openapi.json` for schema reference (see env default). |
 | `GET /api/catalog/products` | `GET /catalog/products` | Query: `page`, `limit`, `category`, `search`. |
 | `GET /api/catalog/products/:slugOrId` | `GET /catalog/products/{slugOrId}` | Detail includes `variants[]` with packaging when applicable. |
 | `POST /api/orders` | `POST /orders` | Forwards `Idempotency-Key` header; body: `items`, `customer`, `shippingAddress`, optional `externalRef`. |
