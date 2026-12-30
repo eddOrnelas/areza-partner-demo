@@ -1,4 +1,4 @@
-import { demoApi, loadDemoConfig, applyMarkup } from './api.js';
+import { demoApi } from './api.js';
 import {
   escapeHtml,
   formatMoney,
@@ -15,7 +15,6 @@ const alerts = document.querySelector('#alerts');
 const categorySelect = document.querySelector('#category-filter');
 const searchInput = document.querySelector('#search-input');
 const paginationEl = document.querySelector('#pagination');
-const markupNote = document.querySelector('#markup-note');
 
 let cachedCategories = new Map();
 
@@ -45,10 +44,9 @@ function variantSummary(product) {
   return labels.length ? `${labels.join('; ')}${suffix}` : `${variants.length} variation(s)`;
 }
 
-function productCard(product, markupPercent) {
+function productCard(product) {
   const img = product.images?.[0] || '';
   const partner = product.partnerPrice;
-  const retail = partner ? applyMarkup(partner.amount, markupPercent) : null;
   const href = `/product.html?slug=${encodeURIComponent(product.slug || product.id)}`;
   const identifier = product.slug || product.id;
 
@@ -61,8 +59,7 @@ function productCard(product, markupPercent) {
         <div class="meta">${escapeHtml(variantSummary(product))}</div>
         <div>${stockBadge(product.availability)}</div>
         <div class="price-row">
-          ${partner ? `<div>Partner: <strong>${formatMoney(partner.amount, partner.currency)}</strong></div>` : '<div class="meta">Partner price (pricing:read scope)</div>'}
-          ${retail != null ? `<div>Your shopper price (+${markupPercent}%): <strong>${formatMoney(retail, partner.currency)}</strong></div>` : ''}
+          ${partner ? `<div>Price: <strong>${formatMoney(partner.amount, partner.currency)}</strong></div>` : '<div class="meta">Price (pricing:read scope)</div>'}
         </div>
         <button type="button" data-add="${escapeHtml(product.slug || product.id)}">Add main SKU to cart</button>
       </div>
@@ -82,18 +79,13 @@ async function loadPage(page = 1) {
   if (search) params.set('search', search);
 
   try {
-    const config = await loadDemoConfig();
-    if (markupNote) {
-      markupNote.textContent = `Transparent pricing: Areza partner wholesale + ${config.markupPercent}% markup to your customer (configurable via MARKUP_PERCENT).`;
-    }
-
     const data = await demoApi(`/api/catalog/products?${params}`);
     rememberCategories(data.products);
 
     if (!data.products?.length) {
       grid.innerHTML = '<div class="empty-state">No products matched your filters.</div>';
     } else {
-      grid.innerHTML = data.products.map((p) => productCard(p, config.markupPercent)).join('');
+      grid.innerHTML = data.products.map((p) => productCard(p)).join('');
     }
 
     const pg = data.pagination || {};
@@ -101,7 +93,7 @@ async function loadPage(page = 1) {
       const prev = pg.page > 1 ? `<button type="button" data-page="${pg.page - 1}">Previous</button>` : '';
       const next = pg.page < pg.totalPages ? `<button type="button" data-page="${pg.page + 1}">Next</button>` : '';
       paginationEl.innerHTML = `
-        <div style="display:flex;gap:0.5rem;align-items:center;justify-content:center;margin:1rem 0;">
+        <div class="pagination-bar">
           ${prev}
           <span class="meta">Page ${pg.page || 1} of ${pg.totalPages || 1} (${pg.total ?? 0} products)</span>
           ${next}

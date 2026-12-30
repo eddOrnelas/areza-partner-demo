@@ -6,7 +6,6 @@ const { createArezaClient } = require('./lib/arezaClient');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
-const MARKUP_PERCENT = Math.max(0, Number(process.env.MARKUP_PERCENT ?? 10) || 10);
 
 const areza = createArezaClient();
 
@@ -46,7 +45,6 @@ function configurationError(res) {
 app.get('/api/health', (_req, res) => {
   res.json({
     success: true,
-    markupPercent: MARKUP_PERCENT,
     hasApiKey: areza.hasApiKey,
     apiBase: areza.baseUrl,
   });
@@ -55,7 +53,6 @@ app.get('/api/health', (_req, res) => {
 app.get('/api/config', (_req, res) => {
   res.json({
     success: true,
-    markupPercent: MARKUP_PERCENT,
     apiBase: areza.baseUrl,
     hasApiKey: areza.hasApiKey,
   });
@@ -125,7 +122,6 @@ app.get('/api/orders/:orderId', async (req, res) => {
 app.listen(PORT, () => {
   console.log(`Areza Partner Demo listening on http://localhost:${PORT}`);
   console.log(`Partner API base: ${areza.baseUrl}`);
-  console.log(`Markup shown to shoppers: ${MARKUP_PERCENT}%`);
   if (!areza.hasApiKey) {
     console.warn('Warning: AREZA_PARTNER_API_KEY is missing — catalog calls will return configuration errors.');
   }

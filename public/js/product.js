@@ -1,4 +1,4 @@
-import { demoApi, loadDemoConfig, applyMarkup } from './api.js';
+import { demoApi } from './api.js';
 import {
   escapeHtml,
   formatMoney,
@@ -14,16 +14,14 @@ import { addToCart } from './cart.js';
 const container = document.querySelector('#product-detail');
 const alerts = document.querySelector('#alerts');
 
-function lineItemRow(variant, markupPercent) {
+function lineItemRow(variant) {
   const partner = variant.partnerPrice;
-  const retail = partner ? applyMarkup(partner.amount, markupPercent) : null;
   return `
     <tr>
       <td>${escapeHtml(variant.name)}<div class="meta">${escapeHtml(packagingLabel(variant.packaging))}</div></td>
       <td><code>${escapeHtml(variant.slug || variant.id)}</code></td>
       <td>${stockBadge(variant.availability)}</td>
       <td>${partner ? formatMoney(partner.amount, partner.currency) : '—'}</td>
-      <td>${retail != null ? formatMoney(retail, partner.currency) : '—'}</td>
       <td><button type="button" data-add-variant="${escapeHtml(variant.slug || variant.id)}">Add</button></td>
     </tr>
   `;
@@ -40,11 +38,9 @@ async function render() {
   alerts.innerHTML = '';
 
   try {
-    const config = await loadDemoConfig();
     const data = await demoApi(`/api/catalog/products/${encodeURIComponent(slug)}`);
     const product = data.product;
     const partner = product.partnerPrice;
-    const retail = partner ? applyMarkup(partner.amount, config.markupPercent) : null;
     const img = product.images?.[0] || '';
 
     const variants = product.variants || [];
@@ -58,23 +54,19 @@ async function render() {
           <p class="meta">${escapeHtml(product.brand || '')}</p>
           <h1>${escapeHtml(product.name)}</h1>
           <p class="meta">Catalog identifier: <code>${escapeHtml(product.slug || product.id)}</code></p>
-          <div style="margin:0.75rem 0">${stockBadge(product.availability)}</div>
+          <div class="stock-slot">${stockBadge(product.availability)}</div>
           <p>${escapeHtml(product.shortDescription || '')}</p>
           <div class="pricing-breakdown">
             <dl>
-              <dt>Partner wholesale price</dt>
+              <dt>Partner price</dt>
               <dd>${partner ? formatMoney(partner.amount, partner.currency) : 'Not returned (add pricing:read scope)'}</dd>
-              <dt>Your markup</dt>
-              <dd>${config.markupPercent}% (MARKUP_PERCENT)</dd>
-              <dt>Customer price shown in cart</dt>
-              <dd>${retail != null ? formatMoney(retail, partner.currency) : '—'}</dd>
             </dl>
             <button type="button" id="add-main">Add main offering to cart</button>
           </div>
         </div>
       </div>
       ${variants.length ? `
-        <section style="margin-top:1.5rem">
+        <section class="section-spaced">
           <h2>Packaging / variations</h2>
           <p class="meta">Orders must reference a specific variation slug when sizes differ.</p>
           <table class="table">
@@ -83,17 +75,16 @@ async function render() {
                 <th>Variation</th>
                 <th>Identifier</th>
                 <th>Stock</th>
-                <th>Partner</th>
-                <th>Customer (+${config.markupPercent}%)</th>
+                <th>Price</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
-              ${variants.map((v) => lineItemRow(v, config.markupPercent)).join('')}
+              ${variants.map((v) => lineItemRow(v)).join('')}
             </tbody>
           </table>
         </section>` : ''}
-      ${product.description ? `<section style="margin-top:1.5rem"><h2>Description</h2><div>${product.description}</div></section>` : ''}
+      ${product.description ? `<section class="section-spaced"><h2>Description</h2><div>${product.description}</div></section>` : ''}
     `;
 
     document.querySelector('#add-main')?.addEventListener('click', async () => {

@@ -10,14 +10,6 @@ export async function loadDemoConfig() {
   return configCache;
 }
 
-export function applyMarkup(partnerAmount, markupPercent) {
-  const base = Number(partnerAmount);
-  const pct = Number(markupPercent);
-  if (!Number.isFinite(base)) return null;
-  const factor = 1 + (Number.isFinite(pct) ? pct : 0) / 100;
-  return Math.round(base * factor * 100) / 100;
-}
-
 /**
  * @param {string} path
  * @param {RequestInit} [init]

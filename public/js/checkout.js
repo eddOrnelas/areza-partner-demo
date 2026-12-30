@@ -1,5 +1,5 @@
 import './cart.js';
-import { demoApi, loadDemoConfig } from './api.js';
+import { demoApi } from './api.js';
 import {
   formatMoney,
   renderAlert,
@@ -11,6 +11,10 @@ const form = document.querySelector('#checkout-form');
 const summaryEl = document.querySelector('#order-summary');
 const alerts = document.querySelector('#alerts');
 
+function lineUnitPrice(line) {
+  return line.retailUnitPrice ?? line.partnerUnitPrice;
+}
+
 function buildSummary() {
   const lines = readCart();
   const totals = cartTotals(lines);
@@ -20,10 +24,12 @@ function buildSummary() {
   }
   summaryEl.innerHTML = `
     <ul>
-      ${lines.map((line) => `<li>${line.qty} × ${line.name} — ${formatMoney((line.retailUnitPrice || 0) * line.qty, line.currency)}</li>`).join('')}
+      ${lines.map((line) => {
+        const unit = lineUnitPrice(line) || 0;
+        return `<li>${line.qty} × ${line.name} — ${formatMoney(unit * line.qty, line.currency)}</li>`;
+      }).join('')}
     </ul>
-    <p><strong>Customer subtotal: ${formatMoney(totals.retailSubtotal, totals.currency)}</strong></p>
-    <p class="meta">Areza wholesale basis: ${formatMoney(totals.partnerSubtotal, totals.currency)} · Your markup pool: ${formatMoney(totals.margin, totals.currency)}</p>
+    <p><strong>Subtotal: ${formatMoney(totals.subtotal, totals.currency)}</strong></p>
   `;
   return { lines, totals };
 }
@@ -52,13 +58,12 @@ form?.addEventListener('submit', async (event) => {
   const items = snapshot.lines.map((line) => ({
     slugOrId: line.slugOrId,
     qty: line.qty,
-    unitRetailPrice: line.retailUnitPrice ?? undefined,
+    unitRetailPrice: lineUnitPrice(line) ?? undefined,
   }));
 
   const idempotencyKey = `demo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
   try {
-    await loadDemoConfig();
     const result = await demoApi('/api/orders', {
       method: 'POST',
       headers: {

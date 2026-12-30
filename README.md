@@ -4,15 +4,12 @@ Public, study-friendly example of an e-commerce storefront that uses **only** th
 
 There is **no build step**: Node.js + Express proxy the Partner API, and the browser is plain HTML, CSS, and ES modules.
 
-## Business model (what this demonstrates)
+## What this demonstrates
 
 | Role | Responsibility |
 |------|------------------|
-| **You (partner developer)** | Show Areza products on your site, set customer-facing prices (here: partner wholesale + configurable markup), collect buyer details, create orders via the API. |
+| **You (partner developer)** | Show Areza products on your site, collect buyer details, create orders via the API. Display prices from `partnerPrice` as returned for your key (this demo does not apply extra pricing rules). |
 | **Areza** | Hosts authoritative catalog/pricing for your assigned profile, creates the order, runs **Stripe Checkout** on Areza’s Stripe account, fulfills and ships physical goods. |
-| **Your margin** | Difference between what the customer pays (`unitRetailPrice` on each line) and Areza’s profile wholesale (`partnerPrice` / `unitProfilePrice`), minus your operating costs. |
-
-This demo makes that margin **transparent**: shoppers see partner wholesale, markup percent, and customer total in the cart.
 
 ## Prerequisites
 
@@ -56,7 +53,6 @@ npm run dev
 |----------|---------|-------------|
 | `AREZA_API_BASE_URL` | `https://areza-backend-sscgh.ondigitalocean.app` | Partner API origin (no path suffix; the app appends `/api/partner/v1`). Use the base URL Areza gives you with your key—Areza may offer a branded API subdomain later. |
 | `AREZA_PARTNER_API_KEY` | *(required)* | Server-side partner key. **Never** embed in frontend code or commit to git. |
-| `MARKUP_PERCENT` | `10` | Percent added to `partnerPrice` for customer-facing prices and `unitRetailPrice` on orders. |
 | `PORT` | `3000` | HTTP port for this demo server. |
 
 See `.env.example` for a safe template.
@@ -73,14 +69,14 @@ The marketing site at [arezaportal.com](https://arezaportal.com) is not the Part
        │                                         │
        │ localStorage cart                       │ dotenv: AREZA_PARTNER_API_KEY
        ▼                                         ▼
-  markup shown in UI                      MARKUP_PERCENT applied server-side config
+  partnerPrice from API                    BFF proxies catalog & orders
 ```
 
 **Flow**
 
 1. Catalog pages call **this** server’s `/api/catalog/products` (not Areza directly).
-2. Cart persists in `localStorage`; prices use `partnerPrice` + `MARKUP_PERCENT`.
-3. Checkout `POST /api/orders` proxies to Areza with `unitRetailPrice` per line, then redirects the browser to `order.checkoutUrl` (Stripe).
+2. Cart persists in `localStorage`; line unit prices are `partnerPrice.amount` from the catalog payload.
+3. Checkout `POST /api/orders` proxies to Areza with `unitRetailPrice` set to that same partner price per line, then redirects the browser to `order.checkoutUrl` (Stripe).
 4. Orders page calls `/api/orders` for the developer linked to your key.
 
 ## Partner API endpoints used
@@ -102,7 +98,7 @@ The public catalog does **not** expose internal warehouse SKUs (`arezaSku`). Sel
 
 ### Pricing fields
 
-- **`partnerPrice`** (catalog): your profile wholesale for the key’s MSRP assignment (`pricing:read`).
+- **`partnerPrice`** (catalog): your profile wholesale for the key’s MSRP assignment (`pricing:read`). This demo shows and submits that amount as the customer-facing unit price.
 - **`unitRetailPrice`** (order item): what the end customer pays; must be ≥ profile wholesale.
 - **`unitProfilePrice`** (order response): Areza’s wholesale snapshot per line.
 
@@ -123,7 +119,7 @@ The UI maps common Partner API failures to actionable copy:
 | 403 | Scope or approval | Add scopes in developer portal; orders need approved developer account |
 | 429 | Rate limit | Back off until `X-RateLimit-Reset` |
 | 409 | Out of stock | Pick another variant or restock window |
-| 422 | Price validation | Increase `unitRetailPrice` to at least profile wholesale |
+| 422 | Price validation | Set `unitRetailPrice` to at least profile wholesale |
 
 ## Security notes
 
@@ -140,7 +136,7 @@ lib/arezaClient.js     # Server-side Partner API client
 public/                # Static storefront (no bundler)
   index.html           # Catalog grid
   product.html         # Detail + variants
-  cart.html            # Markup-transparent cart
+  cart.html            # Cart with partner prices
   checkout.html        # Customer form → order + Stripe redirect
   orders.html          # List / detail
   js/                  # ES modules
